@@ -100,42 +100,63 @@ function copiar(txt, btn) {
 }
 
 // ---------------------------------------------------------------- criar
-function telaCriar() {
+let MODELOS = [], LOJAS = [];
+async function telaCriar() {
   document.getElementById('titulo').textContent = 'Nova contagem de itens foco';
-  document.getElementById('sub').textContent = 'Monte a lista, mande o link para as lojas e acompanhe pelo celular';
+  document.getElementById('sub').textContent = 'Escolha a lista, as lojas, mande o link e acompanhe pelo celular';
+  const [{ data: ms }, { data: cfg }] = await Promise.all([
+    sb.from('contagem_modelos').select('nome,itens,ordem').order('ordem'),
+    sb.from('system_config').select('value').eq('key', 'contagem_lojas').maybeSingle(),
+  ]);
+  MODELOS = ms || [];
+  try { LOJAS = cfg ? JSON.parse(cfg.value) : []; } catch (e) { LOJAS = []; }
   app.innerHTML = `
     <div class="card">
       <h2>1. Nome da contagem</h2>
-      <input type="text" id="f-titulo" placeholder="Ex.: Itens foco Black Friday 28/11" />
+      <input type="text" id="f-titulo" placeholder="Ex.: Itens foco BH 28/11 (se deixar em branco, usa o nome da lista)" />
       <label class="rot">Seu nome</label>
       <input type="text" id="f-quem" placeholder="Ex.: Marcos" value="${esc(ler('ct_quem'))}" />
     </div>
     <div class="card">
-      <h2>2. Itens foco</h2>
-      <textarea id="f-itens" placeholder="Um item por linha: código interno ou nome&#10;Ex.:&#10;269658&#10;103186&#10;CERV.BRAHMA ZERO 473ML"></textarea>
-      <div class="dica">Pode colar uma coluna do Excel. Com o código interno, o nome do produto aparece sozinho.</div>
+      <h2>2. Lista de itens</h2>
+      ${MODELOS.map((m, k) => `<label class="loja-row" style="cursor:pointer"><input type="checkbox" class="f-mod" value="${k}" style="width:20px;height:20px"> <div class="n">${esc(m.nome)}<div class="dica">${m.itens.length} itens</div></div></label>`).join('') || '<div class="dica">Nenhuma lista cadastrada.</div>'}
+      <label class="rot">Itens a mais (opcional)</label>
+      <textarea id="f-itens" style="min-height:80px" placeholder="Um por linha: código interno ou nome"></textarea>
     </div>
     <div class="card">
-      <h2>3. Lojas</h2>
-      <textarea id="f-lojas" placeholder="Uma loja por linha&#10;Ex.:&#10;327 - Itatiaiuçu&#10;318 - Mateus Leme"></textarea>
+      <h2>3. Lojas <span id="f-nlojas" style="text-transform:none;letter-spacing:0;color:var(--texto3)"></span></h2>
+      <div class="linha" style="margin-bottom:6px"><button class="btn sec" id="f-todas" type="button" style="padding:7px 12px">Marcar/desmarcar todas</button></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px">
+        ${LOJAS.map((l) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px;padding:6px 8px;border:1px solid var(--borda);border-radius:8px"><input type="checkbox" class="f-loja" value="${esc(l)}" checked> ${esc(l)}</label>`).join('')}
+      </div>
+      <label class="rot">Outras lojas (opcional, uma por linha)</label>
+      <textarea id="f-lojas" style="min-height:60px"></textarea>
     </div>
     <div id="f-erro"></div>
     <button class="btn" id="f-criar">Criar e gerar os links</button>`;
+  const contar = () => { document.getElementById('f-nlojas').textContent = '· ' + document.querySelectorAll('.f-loja:checked').length + ' marcadas'; };
+  document.querySelectorAll('.f-loja').forEach((c) => (c.onchange = contar)); contar();
+  document.getElementById('f-todas').onclick = () => { const cs = [...document.querySelectorAll('.f-loja')]; const todas = cs.every((c) => c.checked); cs.forEach((c) => (c.checked = !todas)); contar(); };
   document.getElementById('f-criar').onclick = criar;
 }
 
 async function criar() {
   const btn = document.getElementById('f-criar');
-  const titulo = document.getElementById('f-titulo').value.trim();
   const quem = document.getElementById('f-quem').value.trim();
+  const modelos = [...document.querySelectorAll('.f-mod:checked')].map((c) => MODELOS[Number(c.value)]);
   const linhasItens = document.getElementById('f-itens').value.split('\n').map((l) => l.trim()).filter(Boolean);
-  const lojas = [...new Set(document.getElementById('f-lojas').value.split('\n').map((l) => l.trim()).filter(Boolean))];
+  const lojas = [...new Set([...document.querySelectorAll('.f-loja:checked')].map((c) => c.value)
+    .concat(document.getElementById('f-lojas').value.split('\n').map((l) => l.trim()).filter(Boolean)))];
+  const titulo = document.getElementById('f-titulo').value.trim() || modelos.map((m) => m.nome).join(' + ') || 'Contagem de itens foco';
   const erro = document.getElementById('f-erro');
   erro.innerHTML = '';
-  if (!titulo || !linhasItens.length || !lojas.length) { erro.innerHTML = '<div class="erro">Preencha o nome, pelo menos um item e uma loja.</div>'; return; }
+  if ((!modelos.length && !linhasItens.length) || !lojas.length) { erro.innerHTML = '<div class="erro">Escolha pelo menos uma lista (ou digite itens) e uma loja.</div>'; return; }
   guardar('ct_quem', quem);
   btn.disabled = true; btn.textContent = 'Criando…';
   try {
+    const vistos = new Set();
+    const itens = [];
+    modelos.forEach((m) => m.itens.forEach((i) => { if (!vistos.has(i.cod)) { vistos.add(i.cod); itens.push(i); } }));
     const cods = linhasItens.map((l) => l.split(/[\t;]/)[0].trim()).filter((l) => /^\d{1,8}$/.test(l)).map((c) => c.replace(/^0+(?=\d)/, ''));
     const nomes = {};
     if (cods.length) {
@@ -147,18 +168,14 @@ async function criar() {
         (e || []).forEach((p) => { if (!nomes[String(p.codigo_interno)]) nomes[String(p.codigo_interno)] = p.produto; });
       }
     }
-    const vistos = new Set();
-    const itens = [];
     linhasItens.forEach((l, k) => {
       const partes = l.split(/[\t;]/).map((x) => x.trim()).filter(Boolean);
-      const primeiro = partes[0];
-      const ehCod = /^\d{1,8}$/.test(primeiro);
-      const cod = ehCod ? primeiro.replace(/^0+(?=\d)/, '') : 'i' + (k + 1);
+      const ehCod = /^\d{1,8}$/.test(partes[0]);
+      const cod = ehCod ? partes[0].replace(/^0+(?=\d)/, '') : 'i' + (k + 1);
       if (vistos.has(cod)) return; vistos.add(cod);
-      const nome = ehCod ? (partes[1] || nomes[cod] || 'Código ' + cod) : l;
-      itens.push({ cod, nome });
+      itens.push({ cod, nome: ehCod ? (partes[1] || nomes[cod] || 'Código ' + cod) : l });
     });
-    const { data, error } = await sb.from('contagem_campanhas').insert({ titulo, criado_por: quem || null, itens, lojas }).select('id').single();
+    const { data, error } = await sb.from('contagem_campanhas').insert({ titulo, criado_por: quem || null, itens, lojas, modelo: modelos.map((m) => m.nome).join(' + ') || null }).select('id').single();
     if (error) throw error;
     location.href = '?c=' + data.id + '&p=1&novo=1';
   } catch (e) {
@@ -315,7 +332,7 @@ async function atualizarPainel() {
 // ---------------------------------------------------------------- início
 (async () => {
   try {
-    if (!CAMP) telaCriar();
+    if (!CAMP) await telaCriar();
     else if (PAINEL) await telaPainel();
     else await telaLoja();
   } catch (e) {
