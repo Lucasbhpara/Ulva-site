@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ULVA · Contagem de itens foco</title>
+<link rel="icon" href="/assets/logo-ulva.svg" />
+<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  :root {
+    --navy: #0E1B2C; --navy2: #16273D; --azul: #2F7BFF; --azul-claro: #E8F0FF;
+    --fundo: #F3F5F8; --branco: #fff; --borda: #E1E6EE; --texto: #0E1B2C; --texto2: #4F5B6B; --texto3: #7D8898;
+    --verde: #1E8E5A; --verde-f: #E3F5EC; --laranja: #A86200; --laranja-f: #FFF1DB; --vermelho: #D23C33; --vermelho-f: #FDE8E6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+  .topo { background: var(--navy); color: #fff; padding: 18px 16px 20px; border-radius: 0 0 18px 18px; }
+  .topo .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .08em; font-size: 13px; opacity: .9; }
+  .topo .marca img { width: 26px; height: 26px; border-radius: 50%; }
+  .topo h1 { margin: 12px 0 2px; font-size: 21px; font-weight: 700; }
+  .topo p { margin: 0; font-size: 13px; opacity: .75; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--branco); border: 1px solid var(--borda); border-radius: 12px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--texto2); }
+  label.rot { display: block; font-size: 12.5px; font-weight: 600; color: var(--texto2); margin: 10px 0 5px; }
+  input[type=text], input[type=number], textarea, select { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; color: var(--texto); }
+  textarea { min-height: 120px; resize: vertical; }
+  .dica { font-size: 12px; color: var(--texto3); margin-top: 4px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 12px 16px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; background: var(--azul); color: #fff; }
+  .btn.sec { background: var(--azul-claro); color: var(--azul); }
+  .btn.verde { background: var(--verde); }
+  .btn:disabled { opacity: .5; }
+  .linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .link { background: var(--fundo); border: 1px dashed var(--borda); border-radius: 10px; padding: 10px; font-size: 13px; word-break: break-all; }
+  .item { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--fundo); }
+  .item:last-child { border-bottom: 0; }
+  .item .nome { font-weight: 600; font-size: 14.5px; }
+  .item .cod { font-size: 12px; color: var(--texto3); }
+  .op { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .op button { border: 1.5px solid var(--borda); background: #fff; border-radius: 9px; padding: 10px 4px; font: inherit; font-size: 13px; font-weight: 700; color: var(--texto2); cursor: pointer; }
+  .op button.on.tem { background: var(--verde-f); border-color: var(--verde); color: var(--verde); }
+  .op button.on.baixo { background: var(--laranja-f); border-color: var(--laranja); color: var(--laranja); }
+  .op button.on.ruptura { background: var(--vermelho-f); border-color: var(--vermelho); color: var(--vermelho); }
+  .qtd { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--texto2); }
+  .qtd input { max-width: 110px; padding: 7px 10px; font-size: 14px; }
+  .salvo { font-size: 11.5px; color: var(--verde); font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kpi { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 10px; }
+  .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 11.5px; color: var(--texto3); }
+  .loja-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--fundo); }
+  .loja-row:last-child { border-bottom: 0; }
+  .loja-row .n { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+  .barra { height: 6px; background: var(--fundo); border-radius: 6px; overflow: hidden; margin-top: 5px; }
+  .barra i { display: block; height: 100%; background: var(--azul); }
+  .tag { font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 3px 7px; white-space: nowrap; }
+  .tag.r { background: var(--vermelho-f); color: var(--vermelho); }
+  .tag.ok { background: var(--verde-f); color: var(--verde); }
+  .tag.cinza { background: var(--fundo); color: var(--texto3); }
+  .matriz { overflow-x: auto; }
+  .matriz table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+  .matriz th, .matriz td { border-bottom: 1px solid var(--fundo); padding: 7px 6px; text-align: center; white-space: nowrap; }
+  .matriz th:first-child, .matriz td:first-child { text-align: left; position: sticky; left: 0; background: #fff; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  .c { display: inline-block; min-width: 26px; padding: 3px 5px; border-radius: 6px; font-weight: 700; }
+  .c.tem { background: var(--verde-f); color: var(--verde); }
+  .c.baixo { background: var(--laranja-f); color: var(--laranja); }
+  .c.ruptura { background: var(--vermelho-f); color: var(--vermelho); }
+  .c.vazio { color: #C4CBD6; }
+  .atual { font-size: 12px; color: var(--texto3); text-align: right; }
+  .erro { background: var(--vermelho-f); color: var(--vermelho); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  footer { text-align: center; font-size: 11.5px; color: var(--texto3); padding: 6px 0 22px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="topo">
+  <div class="marca"><img src="/assets/logo-ulva.svg" alt="" />ULVA</div>
+  <h1 id="titulo">Contagem de itens foco</h1>
+  <p id="sub">Ruptura e contagem dos itens escolhidos, loja por loja</p>
+</div>
+<main id="app"><div class="card">Carregando…</div></main>
+<footer>by Lucas Alberto</footer>
+
+<script>
+const sb = window.supabase.createClient('https://llstmcmgormolhbnszap.supabase.co', 'sb_publishable_Kk5u4REY7PUWKMpx9wlZnA_BXgfqrxF');
+const app = document.getElementById('app');
+const qs = new URLSearchParams(location.search);
+const CAMP = qs.get('c');
+const PAINEL = qs.get('p') === '1';
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const ROT = { tem: 'Tem', baixo: 'Pouco', ruptura: 'Ruptura' };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const ler = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const hora = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+function copiar(txt, btn) {
+  const ok = () => { const t = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => (btn.textContent = t), 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o link:', txt));
+  else prompt('Copie o link:', txt);
+}
+
+// ---------------------------------------------------------------- criar
+let MODELOS = [], LOJAS = [];
+async function telaCriar() {
+  document.getElementById('titulo').textContent = 'Nova contagem de itens foco';
+  document.getElementById('sub').textContent = 'Escolha a lista, as lojas, mande o link e acompanhe pelo celular';
+  const [{ data: ms }, { data: cfg }] = await Promise.all([
+    sb.from('contagem_modelos').select('nome,itens,ordem').order('ordem'),
+    sb.from('system_config').select('value').eq('key', 'contagem_lojas').maybeSingle(),
+  ]);
+  MODELOS = ms || [];
+  try { LOJAS = cfg ? JSON.parse(cfg.value) : []; } catch (e) { LOJAS = []; }
+  app.innerHTML = `
+    <div class="card">
+      <h2>1. Nome da contagem</h2>
+      <input type="text" id="f-titulo" placeholder="Ex.: Itens foco BH 28/11 (se deixar em branco, usa o nome da lista)" />
+      <label class="rot">Seu nome</label>
+      <input type="text" id="f-quem" placeholder="Ex.: Marcos" value="${esc(ler('ct_quem'))}" />
+    </div>
+    <div class="card">
+      <h2>2. Lista de itens</h2>
+      ${MODELOS.map((m, k) => `<label class="loja-row" style="cursor:pointer"><input type="checkbox" class="f-mod" value="${k}" style="width:20px;height:20px"> <div class="n">${esc(m.nome)}<div class="dica">${m.itens.length} itens</div></div></label>`).join('') || '<div class="dica">Nenhuma lista cadastrada.</div>'}
+      <label class="rot">Itens a mais (opcional)</label>
+      <textarea id="f-itens" style="min-height:80px" placeholder="Um por linha: código interno ou nome"></textarea>
+    </div>
+    <div class="card">
+      <h2>3. Lojas <span id="f-nlojas" style="text-transform:none;letter-spacing:0;color:var(--texto3)"></span></h2>
+      <div class="linha" style="margin-bottom:6px"><button class="btn sec" id="f-todas" type="button" style="padding:7px 12px">Marcar/desmarcar todas</button></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px">
+        ${LOJAS.map((l) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px;padding:6px 8px;border:1px solid var(--borda);border-radius:8px"><input type="checkbox" class="f-loja" value="${esc(l)}" checked> ${esc(l)}</label>`).join('')}
+      </div>
+      <label class="rot">Outras lojas (opcional, uma por linha)</label>
+      <textarea id="f-lojas" style="min-height:60px"></textarea>
+    </div>
+    <div id="f-erro"></div>
+    <button class="btn" id="f-criar">Criar e gerar os links</button>`;
+  const contar = () => { document.getElementById('f-nlojas').textContent = '· ' + document.querySelectorAll('.f-loja:checked').length + ' marcadas'; };
+  document.querySelectorAll('.f-loja').forEach((c) => (c.onchange = contar)); contar();
+  document.getElementById('f-todas').onclick = () => { const cs = [...document.querySelectorAll('.f-loja')]; const todas = cs.every((c) => c.checked); cs.forEach((c) => (c.checked = !todas)); contar(); };
+  document.getElementById('f-criar').onclick = criar;
+}
+
+async function criar() {
+  const btn = document.getElementById('f-criar');
+  const quem = document.getElementById('f-quem').value.trim();
+  const modelos = [...document.querySelectorAll('.f-mod:checked')].map((c) => MODELOS[Number(c.value)]);
+  const linhasItens = document.getElementById('f-itens').value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lojas = [...new Set([...document.querySelectorAll('.f-loja:checked')].map((c) => c.value)
+    .concat(document.getElementById('f-lojas').value.split('\n').map((l) => l.trim()).filter(Boolean)))];
+  const titulo = document.getElementById('f-titulo').value.trim() || modelos.map((m) => m.nome).join(' + ') || 'Contagem de itens foco';
+  const erro = document.getElementById('f-erro');
+  erro.innerHTML = '';
+  if ((!modelos.length && !linhasItens.length) || !lojas.length) { erro.innerHTML = '<div class="erro">Escolha pelo menos uma lista (ou digite itens) e uma loja.</div>'; return; }
+  guardar('ct_quem', quem);
+  btn.disabled = true; btn.textContent = 'Criando…';
+  try {
+    const vistos = new Set();
+    const itens = [];
+    modelos.forEach((m) => m.itens.forEach((i) => { if (!vistos.has(i.cod)) { vistos.add(i.cod); itens.push(i); } }));
+    const cods = linhasItens.map((l) => l.split(/[\t;]/)[0].trim()).filter((l) => /^\d{1,8}$/.test(l)).map((c) => c.replace(/^0+(?=\d)/, ''));
+    const nomes = {};
+    if (cods.length) {
+      const { data } = await sb.from('produtos_catalogo').select('codigo_interno,produto').in('codigo_interno', cods);
+      (data || []).forEach((p) => { nomes[String(p.codigo_interno)] = p.produto; });
+      const faltam = cods.filter((c) => !nomes[c]);
+      if (faltam.length) {
+        const { data: e } = await sb.from('estoque_loja_itens').select('codigo_interno,produto').in('codigo_interno', faltam);
+        (e || []).forEach((p) => { if (!nomes[String(p.codigo_interno)]) nomes[String(p.codigo_interno)] = p.produto; });
+      }
+    }
+    linhasItens.forEach((l, k) => {
+      const partes = l.split(/[\t;]/).map((x) => x.trim()).filter(Boolean);
+      const ehCod = /^\d{1,8}$/.test(partes[0]);
+      const cod = ehCod ? partes[0].replace(/^0+(?=\d)/, '') : 'i' + (k + 1);
+      if (vistos.has(cod)) return; vistos.add(cod);
+      itens.push({ cod, nome: ehCod ? (partes[1] || nomes[cod] || 'Código ' + cod) : l });
+    });
+    const { data, error } = await sb.from('contagem_campanhas').insert({ titulo, criado_por: quem || null, itens, lojas, modelo: modelos.map((m) => m.nome).join(' + ') || null }).select('id').single();
+    if (error) throw error;
+    location.href = '?c=' + data.id + '&p=1&novo=1';
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Criar e gerar os links';
+    erro.innerHTML = '<div class="erro">Não consegui criar: ' + esc(e.message || e) + '</div>';
+  }
+}
+
+// ---------------------------------------------------------------- carregar
+async function carregarCampanha() {
+  const { data, error } = await sb.from('contagem_campanhas').select('*').eq('id', CAMP).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Contagem não encontrada. Confira o link.');
+  return data;
+}
+async function carregarRespostas() {
+  const { data, error } = await sb.from('contagem_respostas').select('*').eq('campanha_id', CAMP);
+  if (error) throw error;
+  return data || [];
+}
+
+// ---------------------------------------------------------------- loja
+let camp = null, respLoja = {};
+async function telaLoja() {
+  camp = await carregarCampanha();
+  document.getElementById('titulo').textContent = camp.titulo;
+  document.getElementById('sub').textContent = 'Marque cada item: tem na gôndola, pouco ou ruptura';
+  const lojaSalva = ler('ct_loja_' + CAMP);
+  app.innerHTML = `
+    <div class="card">
+      <h2>Sua loja</h2>
+      <select id="l-loja"><option value="">Escolha a loja…</option>${camp.lojas.map((l) => `<option ${l === lojaSalva ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <label class="rot">Seu nome</label>
+      <input type="text" id="l-quem" placeholder="Quem está contando" value="${esc(ler('ct_quem'))}" />
+    </div>
+    <div class="card" id="l-lista" hidden></div>`;
+  const sel = document.getElementById('l-loja');
+  sel.onchange = () => { guardar('ct_loja_' + CAMP, sel.value); montarLista(); };
+  document.getElementById('l-quem').onchange = (e) => guardar('ct_quem', e.target.value.trim());
+  if (lojaSalva) montarLista();
+}
+
+async function montarLista() {
+  const loja = document.getElementById('l-loja').value;
+  const box = document.getElementById('l-lista');
+  if (!loja) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = 'Carregando…';
+  const { data } = await sb.from('contagem_respostas').select('*').eq('campanha_id', CAMP).eq('loja', loja);
+  respLoja = {};
+  (data || []).forEach((r) => { respLoja[r.item_cod] = r; });
+  const feitos = camp.itens.filter((i) => respLoja[i.cod]).length;
+  box.innerHTML = `<h2 id="l-prog">${feitos} de ${camp.itens.length} itens marcados</h2>` + camp.itens.map((i) => {
+    const r = respLoja[i.cod] || {};
+    return `<div class="item" data-cod="${esc(i.cod)}">
+      <div><div class="nome">${esc(i.nome)}</div>${/^\d/.test(i.cod) ? `<div class="cod">cód. ${esc(i.cod)}</div>` : ''}</div>
+      <div class="op">${['tem', 'baixo', 'ruptura'].map((s) => `<button class="${s} ${r.status === s ? 'on' : ''}" data-s="${s}">${ROT[s]}</button>`).join('')}</div>
+      <div class="qtd">Quantidade (opcional) <input type="number" inputmode="decimal" min="0" value="${r.qtd == null ? '' : r.qtd}" /> <span class="salvo">${r.status ? '✓ salvo' : ''}</span></div>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.item').forEach((el) => {
+    const cod = el.dataset.cod;
+    el.querySelectorAll('.op button').forEach((b) => (b.onclick = () => salvar(el, cod, b.dataset.s)));
+    el.querySelector('.qtd input').onchange = () => { const r = respLoja[cod]; salvar(el, cod, r ? r.status : 'tem'); };
+  });
+}
+
+async function salvar(el, cod, status) {
+  const loja = document.getElementById('l-loja').value;
+  const q = el.querySelector('.qtd input').value;
+  const ok = el.querySelector('.salvo');
+  el.querySelectorAll('.op button').forEach((b) => b.classList.toggle('on', b.dataset.s === status));
+  ok.textContent = 'salvando…';
+  const linha = { campanha_id: CAMP, loja, item_cod: cod, status, qtd: q === '' ? null : Number(q.replace(',', '.')),
+    respondido_por: document.getElementById('l-quem').value.trim() || null, atualizado_em: new Date().toISOString() };
+  const { error } = await sb.from('contagem_respostas').upsert(linha, { onConflict: 'campanha_id,loja,item_cod' });
+  if (error) { ok.textContent = '⚠ não salvou, toque de novo'; ok.style.color = 'var(--vermelho)'; return; }
+  respLoja[cod] = linha;
+  ok.textContent = '✓ salvo'; ok.style.color = '';
+  document.getElementById('l-prog').textContent = camp.itens.filter((i) => respLoja[i.cod]).length + ' de ' + camp.itens.length + ' itens marcados';
+}
+
+// ---------------------------------------------------------------- painel
+async function telaPainel() {
+  camp = await carregarCampanha();
+  document.getElementById('titulo').textContent = camp.titulo;
+  document.getElementById('sub').textContent = 'Acompanhamento em tempo real' + (camp.criado_por ? ' · ' + camp.criado_por : '');
+  const base = location.origin + location.pathname + '?c=' + CAMP;
+  app.innerHTML = `
+    <div class="card" id="p-links" ${qs.get('novo') ? '' : 'hidden'}>
+      <h2>Links</h2>
+      <label class="rot">Para as lojas (mande no grupo)</label>
+      <div class="link">${esc(base)}</div>
+      <div class="linha" style="margin-top:8px"><button class="btn sec" id="cp-loja">Copiar link das lojas</button>
+      <a class="btn verde" target="_blank" href="https://wa.me/?text=${encodeURIComponent('📋 ' + camp.titulo + '\nContagem dos itens foco — escolha sua loja e marque cada item:\n' + base)}">Mandar no WhatsApp</a></div>
+      <label class="rot">Este painel (guarde para você)</label>
+      <div class="link">${esc(base + '&p=1')}</div>
+      <div class="linha" style="margin-top:8px"><button class="btn sec" id="cp-painel">Copiar link do painel</button></div>
+    </div>
+    <div class="kpis" id="p-kpis"></div>
+    <div class="card"><h2>Lojas</h2><div id="p-lojas"></div></div>
+    <div class="card"><h2>Rupturas por item</h2><div id="p-itens"></div></div>
+    <div class="card"><h2>Loja × item</h2><div class="matriz" id="p-matriz"></div>
+      <div class="dica">T = tem · P = pouco · R = ruptura · número = quantidade contada</div></div>
+    <div class="linha" style="justify-content:space-between"><button class="btn sec" id="p-mostrar">Ver links</button><div class="atual" id="p-atual"></div></div>`;
+  document.getElementById('cp-loja').onclick = (e) => copiar(base, e.target);
+  document.getElementById('cp-painel').onclick = (e) => copiar(base + '&p=1', e.target);
+  document.getElementById('p-mostrar').onclick = () => { const l = document.getElementById('p-links'); l.hidden = !l.hidden; };
+  await atualizarPainel();
+  setInterval(atualizarPainel, 10000);
+  try { sb.channel('ct-' + CAMP).on('postgres_changes', { event: '*', schema: 'public', table: 'contagem_respostas', filter: 'campanha_id=eq.' + CAMP }, atualizarPainel).subscribe(); } catch (e) {}
+}
+
+let atualizando = false;
+async function atualizarPainel() {
+  if (atualizando) return; atualizando = true;
+  try {
+    const rs = await carregarRespostas();
+    const mapa = {};
+    rs.forEach((r) => { mapa[r.loja + '|' + r.item_cod] = r; });
+    const tot = camp.itens.length;
+    const ruptTotal = rs.filter((r) => r.status === 'ruptura').length;
+    const lojasOk = camp.lojas.filter((l) => camp.itens.every((i) => mapa[l + '|' + i.cod])).length;
+    document.getElementById('p-kpis').innerHTML =
+      `<div class="kpi"><b>${lojasOk}/${camp.lojas.length}</b><span>lojas concluídas</span></div>` +
+      `<div class="kpi"><b>${rs.length}/${tot * camp.lojas.length}</b><span>itens marcados</span></div>` +
+      `<div class="kpi"><b style="color:var(--vermelho)">${ruptTotal}</b><span>rupturas</span></div>`;
+    document.getElementById('p-lojas').innerHTML = camp.lojas.map((l) => {
+      const rl = camp.itens.map((i) => mapa[l + '|' + i.cod]).filter(Boolean);
+      const r = rl.filter((x) => x.status === 'ruptura').length;
+      const ult = rl.reduce((m, x) => (x.atualizado_em > m ? x.atualizado_em : m), '');
+      const pct = Math.round((rl.length / tot) * 100);
+      return `<div class="loja-row"><div class="n">${esc(l)}<div class="barra"><i style="width:${pct}%"></i></div>
+        <div class="dica">${rl.length} de ${tot}${ult ? ' · ' + hora(ult) : ''}</div></div>
+        ${rl.length === 0 ? '<span class="tag cinza">Não começou</span>' : r ? `<span class="tag r">${r} ruptura${r > 1 ? 's' : ''}</span>` : '<span class="tag ok">Sem ruptura</span>'}</div>`;
+    }).join('');
+    const porItem = camp.itens.map((i) => ({ i, lojas: camp.lojas.filter((l) => (mapa[l + '|' + i.cod] || {}).status === 'ruptura') }))
+      .filter((x) => x.lojas.length).sort((a, b) => b.lojas.length - a.lojas.length);
+    document.getElementById('p-itens').innerHTML = porItem.length
+      ? porItem.map((x) => `<div class="loja-row"><div class="n">${esc(x.i.nome)}<div class="dica">${x.lojas.map(esc).join(', ')}</div></div><span class="tag r">${x.lojas.length} loja${x.lojas.length > 1 ? 's' : ''}</span></div>`).join('')
+      : '<div class="dica">Nenhuma ruptura marcada até agora.</div>';
+    const letra = { tem: 'T', baixo: 'P', ruptura: 'R' };
+    document.getElementById('p-matriz').innerHTML = `<table><thead><tr><th>Item</th>${camp.lojas.map((l) => `<th>${esc(l.length > 14 ? l.slice(0, 14) + '…' : l)}</th>`).join('')}</tr></thead><tbody>` +
+      camp.itens.map((i) => `<tr><td title="${esc(i.nome)}">${esc(i.nome)}</td>${camp.lojas.map((l) => {
+        const r = mapa[l + '|' + i.cod];
+        return r ? `<td><span class="c ${r.status}">${r.qtd != null ? String(r.qtd).replace('.', ',') : letra[r.status]}</span></td>` : '<td><span class="c vazio">·</span></td>';
+      }).join('')}</tr>`).join('') + '</tbody></table>';
+    document.getElementById('p-atual').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch (e) {
+    document.getElementById('p-atual').textContent = '⚠ sem conexão, tentando de novo…';
+  } finally { atualizando = false; }
+}
+
+// ---------------------------------------------------------------- início
+(async () => {
+  try {
+    if (!CAMP) await telaCriar();
+    else if (PAINEL) await telaPainel();
+    else await telaLoja();
+  } catch (e) {
+    app.innerHTML = '<div class="erro">' + esc(e.message || e) + '</div>';
+  }
+})();
+</script>
+</body>
+</html>
