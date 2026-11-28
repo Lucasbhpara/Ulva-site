@@ -8314,6 +8314,14 @@ function impAnalisar(linhas) {
     if (qtd > melhorQtd) { melhorQtd = qtd; melhor = j; }
   }
   if (melhor < 0) throw new Error('Não achei a coluna com o código do produto.');
+  // Trava: se a coluna escolhida como "código" tem número com centavos (ex.:
+  // 54752,19), ela é na verdade um TOTAL em R$ — aconteceu em 28/11, quando a
+  // Falcon mudou a exportação e o código virou o total do produto. Melhor parar
+  // do que gravar venda com código errado.
+  const comCentavos = amostra.filter((l) => { const v = (l || [])[melhor]; return typeof v === 'number' ? !Number.isInteger(v) : /^\s*\d+[.,]\d{1,2}\s*$/.test(String(v == null ? '' : v)); }).length;
+  if (comCentavos > Math.max(3, melhorQtd * 0.2)) {
+    throw new Error('A coluna que parece ser o código do produto (“' + ((linhas[iCab] || [])[melhor] || ('coluna ' + (melhor + 1))) + '”) tem valores com centavos — parece ser um total em R$, não o código. O formato da exportação mudou. Nada foi importado: exporte de novo com a coluna do código do produto, ou use a planilha “VENDAS ATÉ” de um dia.');
+  }
   const registros = new Map();
   const produtos = new Set();
   let total = 0;
