@@ -8314,6 +8314,14 @@ function impAnalisar(linhas) {
     if (qtd > melhorQtd) { melhorQtd = qtd; melhor = j; }
   }
   if (melhor < 0) throw new Error('Não achei a coluna com o código do produto.');
+  // Trava: se a coluna escolhida como "código" tem número com centavos (ex.:
+  // 54752,19), ela é na verdade um TOTAL em R$ — aconteceu em 28/11, quando a
+  // Falcon mudou a exportação e o código virou o total do produto. Melhor parar
+  // do que gravar venda com código errado.
+  const comCentavos = amostra.filter((l) => { const v = (l || [])[melhor]; return typeof v === 'number' ? !Number.isInteger(v) : /^\s*\d+[.,]\d{1,2}\s*$/.test(String(v == null ? '' : v)); }).length;
+  if (comCentavos > Math.max(3, melhorQtd * 0.2)) {
+    throw new Error('A coluna que parece ser o código do produto (“' + ((linhas[iCab] || [])[melhor] || ('coluna ' + (melhor + 1))) + '”) tem valores com centavos — parece ser um total em R$, não o código. O formato da exportação mudou. Nada foi importado: exporte de novo com a coluna do código do produto, ou use a planilha “VENDAS ATÉ” de um dia.');
+  }
   const registros = new Map();
   const produtos = new Set();
   let total = 0;
@@ -8431,7 +8439,7 @@ async function paginaImportarVendas() {
       '<div style="font-size:14px;font-weight:700;margin-bottom:8px;">1. Exporte do Falcon</div>' +
       '<div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">Aceita dois tipos de planilha:<br>• <b>Venda do dia</b> (“VENDAS ATÉ DD-MM”), com as colunas <b>dataVenda, codigoProduto, precoProduto, totalVendido</b> — a mesma que você manda todo dia. O dia que vier na planilha é <b>substituído inteiro</b> (pode subir de novo sem duplicar).<br>• Relatório do Falcon com <b>PRODUTO</b> nas linhas e <b>Análise temporal → Dia</b> nas colunas, medida <b>VENDA (R$)</b>.<br>Depois de importar, a meta do dia e a notificação do relatório diário atualizam sozinhas.</div>' +
       '<div style="font-size:14px;font-weight:700;margin:16px 0 8px;">2. Escolha o arquivo</div>' +
-      '<input type="file" id="imp-arquivo" accept=".xlsx,.xls,.csv" onchange="impLerArquivo(this)" />' +
+      '<input type="file" id="imp-arquivo" accept=".xlsx,.xls,.csv" multiple onchange="impLerArquivo(this)" />' +
       '<div id="imp-previa" style="margin-top:16px;"></div>' +
     '</div>';
   impMostrarSituacao();
@@ -8467,23 +8475,60 @@ function impCorrigirDimensao(folha) {
   if (achou) folha['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } });
 }
 
-function impLerArquivo(input) {
-  const arquivo = input.files && input.files[0];
+// Lê um arquivo e devolve a análise (registros produto × dia).
+function impLerUm(arquivo) {
+  return new Promise((ok, falha) => {
+    const leitor = new FileReader();
+    leitor.onerror = () => falha(new Error(arquivo.name + ': não consegui abrir o arquivo.'));
+    leitor.onload = async (ev) => {
+      try {
+        const livro = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+        const folha = livro.Sheets[livro.SheetNames[0]];
+        // Algumas exportações vêm com a "dimensão" da planilha errada (diz que só tem a célula A1),
+        // e aí só o primeiro título era lido ("falta de cabeçalho"). Recalcula a área pelas células reais.
+        impCorrigirDimensao(folha);
+        const linhas = XLSX.utils.sheet_to_json(folha, { header: 1, raw: true, defval: null });
+        const cabVD = impAcharCabecalhoVendaDia(linhas);
+        ok(cabVD ? await impAnalisarVendaDia(linhas, cabVD) : impAnalisar(linhas));
+      } catch (e) {
+        falha(new Error(arquivo.name + ': ' + (e.message || 'não consegui ler a planilha.')));
+      }
+    };
+    leitor.readAsArrayBuffer(arquivo);
+  });
+}
+
+// Vários arquivos de uma vez (ex.: um "VENDAS ATÉ" por dia): junta tudo.
+function impJuntar(lista) {
+  if (lista.length === 1) return lista[0];
+  const registros = new Map(), produtos = new Set(), datas = new Set();
+  let total = 0;
+  lista.forEach((a) => {
+    a.registros.forEach((r) => {
+      const k = r.codigo_produto + '|' + r.data_venda;
+      const atual = registros.get(k);
+      registros.set(k, { codigo_produto: r.codigo_produto, data_venda: r.data_venda, venda_valor: Math.round(((atual ? atual.venda_valor : 0) + r.venda_valor) * 100) / 100 });
+      produtos.add(r.codigo_produto); datas.add(r.data_venda); total += r.venda_valor;
+    });
+  });
+  const ds = [...datas].sort();
+  return { registros: [...registros.values()], produtos: produtos.size, total, dataIni: ds[0], dataFim: ds[ds.length - 1], dias: ds.length,
+    colunaCodigo: lista.length + ' arquivos · ' + lista[0].colunaCodigo };
+}
+
+async function impLerArquivo(input) {
+  const arquivos = input.files ? [...input.files] : [];
   const previa = document.getElementById('imp-previa');
-  if (!arquivo) return;
-  previa.innerHTML = '<div class="carregando">Lendo a planilha no seu computador…</div>';
-  const leitor = new FileReader();
-  leitor.onload = async (ev) => {
+  if (!arquivos.length) return;
+  previa.innerHTML = '<div class="carregando">Lendo ' + (arquivos.length > 1 ? arquivos.length + ' planilhas' : 'a planilha') + ' no seu computador…</div>';
+  {
     try {
-      const livro = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
-      const folha = livro.Sheets[livro.SheetNames[0]];
-      // Algumas exportações vêm com a "dimensão" da planilha errada (diz que só tem a célula A1),
-      // e aí só o primeiro título era lido ("falta de cabeçalho"). Recalcula a área pelas células reais.
-      impCorrigirDimensao(folha);
-      const linhas = XLSX.utils.sheet_to_json(folha, { header: 1, raw: true, defval: null });
-      const cabVD = impAcharCabecalhoVendaDia(linhas);
-      if (cabVD) previa.innerHTML = '<div class="carregando">Trocando os códigos de barras pelos códigos internos…</div>';
-      const a = cabVD ? await impAnalisarVendaDia(linhas, cabVD) : impAnalisar(linhas);
+      const analises = [];
+      for (let i = 0; i < arquivos.length; i++) {
+        if (arquivos.length > 1) previa.innerHTML = '<div class="carregando">Lendo planilha ' + (i + 1) + ' de ' + arquivos.length + '…</div>';
+        analises.push(await impLerUm(arquivos[i]));
+      }
+      const a = impJuntar(analises);
       if (!a.registros.length) throw new Error('A planilha não tem nenhuma venda maior que zero.');
       // Proteção: um dia que já está no banco e veio na planilha com venda
       // bem menor (menos de 70%) provavelmente está incompleto na exportação
@@ -8522,8 +8567,7 @@ function impLerArquivo(input) {
       estado.impAnalise = null;
       previa.innerHTML = '<div class="celula-vazio" style="text-align:left;color:var(--red);">' + giroEsc(e.message || 'Não consegui ler a planilha.') + '</div>';
     }
-  };
-  leitor.readAsArrayBuffer(arquivo);
+  }
 }
 
 async function impGravar() {
