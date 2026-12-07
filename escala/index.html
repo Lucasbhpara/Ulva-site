@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Escala 5x2 · Loja 327 · ULVA</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#FBF8F1;--card:#fff;--line:#E6E0D2;--ink:#1F2A24;--mut:#6B756F;--verde:#2F7D5B;--verde2:#DCEFE4;--red:#B3261E;--sol:#FFF4D6;--lua:#E6EEFC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--mut);margin:2px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;cursor:pointer;font:inherit;color:var(--ink)}
+.chip.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.abas{display:flex;gap:6px;margin:10px 0 14px}
+.aba{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;cursor:pointer;font:inherit;font-weight:600;color:var(--ink)}
+.aba.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.btn{border:1px solid var(--verde);background:var(--verde);color:#fff;border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;font-weight:600}
+.btn.sec{background:#fff;color:var(--verde)}
+.tw{overflow-x:auto}
+table.g{border-collapse:collapse;font-size:11.5px}
+table.g td,table.g th{border:1px solid #cfd4da;padding:0;text-align:center}
+th.d{width:27px;font-weight:800;line-height:1.15;padding:2px 0}
+th.d span{font-size:9px;color:#C00000}
+td.n{min-width:210px;text-align:left;padding:3px 7px;white-space:nowrap}
+td.n small{color:#5b6878;font-size:10px}
+td.c{width:27px;height:24px;font-weight:800;font-size:11px}
+td.tot{background:#E2EFDA;font-weight:800;height:22px}
+tr.gr td{color:#fff;text-align:left;padding:5px 8px;font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mut);margin-top:8px}
+.leg b{color:var(--ink)}
+.pdvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.pdv{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.pdv h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.pdv h3 small{font-size:11px;color:var(--mut);font-weight:500}
+.pdv .l{border-radius:8px;padding:5px 8px;margin-top:4px;font-size:13px}
+.pdv .m{background:var(--sol)}
+.pdv .t{background:var(--lua)}
+.pdv.def{background:#FBEAEA;border-color:#E8B4B0}
+.pdv.ob{border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde)}
+.mut{color:var(--mut)}
+.login{max-width:380px;margin:70px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.login label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.login input{width:100%}
+.erro{background:#FBEAEA;border:1px solid #E8B4B0;color:var(--red);border-radius:9px;padding:8px 10px;margin-top:10px;font-size:13px}
+.foot{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+@media print{.noprint{display:none!important}body{background:#fff}.card{border:0;padding:0}}
+</style>
+</head>
+<body>
+<div id="tela-login" class="login" style="display:none">
+  <h1>Escala 5x2 · Loja 327</h1>
+  <p class="sub">Entre com o mesmo nome e matrícula do ULVA.</p>
+  <label>Nome</label><input id="l-nome" autocomplete="name">
+  <label>Matrícula</label><input id="l-mat" inputmode="numeric">
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="l-lembrar" checked style="width:auto"> Manter conectado neste aparelho</label>
+  <div style="margin-top:14px"><button class="btn" id="l-entrar" onclick="entrar()">Entrar</button></div>
+  <div id="l-erro"></div>
+  <div class="foot"><span>ULVA · by Lucas Alberto</span><span>somente leitura</span></div>
+</div>
+
+<div id="app" class="wrap" style="display:none">
+  <div class="row" style="justify-content:space-between">
+    <div><h1>Escala 5x2 · Loja 327</h1><div class="sub" id="quem"></div></div>
+    <div class="row noprint"><button class="btn sec" onclick="window.print()">Imprimir</button><button class="btn sec" onclick="sair()">Sair</button></div>
+  </div>
+  <div class="abas noprint"><button class="aba on" data-aba="escala">📅 Escala</button><button class="aba" data-aba="pdv">🛒 Checkouts (mapa dos PDVs)</button></div>
+  <div id="conteudo"><div class="card">Carregando…</div></div>
+  <div class="foot"><span>ULVA · by Lucas Alberto</span><span>Dados ao vivo do ULVA · somente leitura</span></div>
+</div>
+
+<script>
+const sb = window.supabase.createClient('https://llstmcmgormolhbnszap.supabase.co', 'sb_publishable_Kk5u4REY7PUWKMpx9wlZnA_BXgfqrxF');
+const LOGIN = 'ulva-escala-ver';
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const LETRA = ['D','S','T','Q','Q','S','S'];
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const SIGLA = { folga:'X', folga_feriado:'F', ferias_licenca_inss:'FÉR', falta:'FA', atestado:'AT' };
+const TURNO = { M:'manhã', I:'intermediário', T:'tarde', U:'' };
+const st = { usuario:null, aba:'escala', setor:'frente-caixa', mes:null, data:null, configs:[], meses:[], nomes:new Map(), cache:{} };
+
+// ---------- utilidades ----------
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+const pd = (s) => { const [a,b,c] = s.split('-').map(Number); return new Date(Date.UTC(a, b-1, c)); };
+const fmt = (d) => d.toISOString().slice(0,10);
+const soma = (s, n) => { const d = pd(s); d.setUTCDate(d.getUTCDate()+n); return fmt(d); };
+const dow = (s) => pd(s).getUTCDay();
+const ddmm = (s) => s.slice(8,10) + '/' + s.slice(5,7);
+const hojeStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const curto = (n) => { const w = String(n||'').trim().split(/\s+/).filter((x) => !['DE','DA','DO','DOS','DAS'].includes(x.toUpperCase())); return w.slice(0,2).join(' ').toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()); };
+const escuro = (hex) => { const n = parseInt(String(hex||'#888888').slice(1),16); const f = (c) => Math.round(c*0.45); return 'rgb(' + f((n>>16)&255) + ',' + f((n>>8)&255) + ',' + f(n&255) + ')'; };
+const diasMes = (ym) => { const [a,m] = ym.split('-').map(Number); const n = new Date(Date.UTC(a, m, 0)).getUTCDate(); return Array.from({length:n}, (_,i) => ym + '-' + String(i+1).padStart(2,'0')); };
+function falha(msg) { document.getElementById('conteudo').innerHTML = '<div class="card erro">' + esc(msg) + '</div>'; }
+async function q(p) { const r = await p; if (r.error) throw r.error; return r.data || []; }
+
+// ---------- login (mesmo cadastro do ULVA; só gestão) ----------
+const pode = (c) => c && (c.is_admin || /supervis|gerent|coordena|diretor/i.test(c.funcao || ''));
+async function entrar(salvo) {
+  const nome = salvo ? salvo.nome : document.getElementById('l-nome').value;
+  const mat = salvo ? salvo.matricula : document.getElementById('l-mat').value.trim();
+  const box = document.getElementById('l-erro'); box.innerHTML = '';
+  if (!nome.trim() || !mat) { box.innerHTML = '<div class="erro">Preencha nome e matrícula.</div>'; return; }
+  try {
+    const cs = await q(sb.from('colaboradores').select('nome,matricula,funcao,is_admin').eq('matricula', mat));
+    const c = cs.find((x) => norm(x.nome) === norm(nome));
+    if (!c) throw new Error('Nome ou matrícula incorretos.');
+    if (!pode(c)) throw new Error('Acesso só para gerência e supervisão.');
+    st.usuario = c;
+    try { if (salvo || document.getElementById('l-lembrar').checked) localStorage.setItem(LOGIN, JSON.stringify({ nome:c.nome, matricula:String(c.matricula) })); else localStorage.removeItem(LOGIN); } catch (e) {}
+    document.getElementById('tela-login').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('quem').textContent = 'Olá, ' + curto(c.nome) + ' · ' + (c.funcao || '');
+    await iniciar();
+  } catch (e) {
+    try { localStorage.removeItem(LOGIN); } catch (x) {}
+    document.getElementById('tela-login').style.display = 'block';
+    box.innerHTML = '<div class="erro">' + esc(e.message || 'Não consegui entrar.') + '</div>';
+  }
+}
+function sair() { try { localStorage.removeItem(LOGIN); } catch (e) {} location.reload(); }
+
+// ---------- carga ----------
+async function iniciar() {
+  const [cfg, meses, cols] = await Promise.all([
+    q(sb.from('escala_config').select('*')),
+    q(sb.from('escala_meses').select('setor,mes')),
+    q(sb.from('colaboradores_loja').select('id,nome')),
+  ]);
+  const ordem = ['frente-caixa','encarregadas-caixa','repositores','acougue','frios','flv','padaria','deposito','fiscais','faxina','estacionamento'];
+  st.configs = cfg.filter((c) => !/arquivado/.test(c.setor)).sort((a,b) => (ordem.indexOf(a.setor)+99)%999 - (ordem.indexOf(b.setor)+99)%999);
+  st.meses = [...new Set(meses.map((m) => m.mes.slice(0,7)))].sort();
+  st.nomes = new Map(cols.map((c) => [String(c.id), c.nome]));
+  const h = hojeStr().slice(0,7);
+  st.mes = st.meses.includes(h) ? h : st.meses[st.meses.length-1] || h;
+  st.data = hojeStr();
+  const p = new URLSearchParams(location.search);
+  if (p.get('aba') === 'pdv') st.aba = 'pdv';
+  if (p.get('data')) st.data = p.get('data');
+  if (p.get('setor')) st.setor = p.get('setor');
+  document.querySelectorAll('.aba').forEach((b) => b.onclick = () => { st.aba = b.dataset.aba; render(); });
+  render();
+}
+async function setorDados(setor) {
+  if (st.cache[setor]) return st.cache[setor];
+  const [grupos, fer] = await Promise.all([
+    q(sb.from('escala_grupos').select('*').eq('setor', setor).order('letra')),
+    q(sb.from('escala_feriados').select('*')),
+  ]);
+  const ids = grupos.map((g) => g.id);
+  const vagas = ids.length ? await q(sb.from('escala_vagas').select('*').in('grupo_id', ids).order('ordem')) : [];
+  vagas.sort((a,b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric:true }));
+  return (st.cache[setor] = { grupos, vagas, feriados: fer, cfg: st.configs.find((c) => c.setor === setor) || {} });
+}
+async function registros(ids, ini, fim) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 150) out.push(...await q(sb.from('escala_folgas').select('colaborador_loja_id,data,tipo').in('colaborador_loja_id', ids.slice(i, i+150)).gte('data', ini).lte('data', fim)));
+  return out;
+}
+
+function render() {
+  document.querySelectorAll('.aba').forEach((b) => b.classList.toggle('on', b.dataset.aba === st.aba));
+  (st.aba === 'pdv' ? renderPdv() : renderEscala()).catch((e) => falha('Não consegui carregar: ' + (e.message || e)));
+}
+
+// ---------- ESCALA ----------
+async function renderEscala() {
+  const el = document.getElementById('conteudo');
+  const D = await setorDados(st.setor);
+  const dias = diasMes(st.mes);
+  const ids = D.vagas.map((v) => v.colaborador_loja_id).filter(Boolean);
+  const regs = await registros(ids, dias[0], dias[dias.length-1]);
+  const R = {}; regs.forEach((r) => { (R[String(r.colaborador_loja_id)] = R[String(r.colaborador_loja_id)] || {})[r.data] = r.tipo; });
+  const fechado = new Set(D.feriados.filter((f) => f.tipo === 'fechada').map((f) => f.data));
+  const pico = new Set(D.feriados.filter((f) => f.tipo === 'pico').map((f) => f.data));
+  const conta = (v) => v.colaborador_loja_id && v.conta !== false && (st.setor !== 'frente-caixa' || v.funcao === 'operadora');
+  const cab = dias.map((d) => '<th class="d" style="background:' + (fechado.has(d) ? '#BFBFBF' : dow(d) === 0 ? '#FFD54F' : pico.has(d) ? '#FAD7A0' : '#FFFF99') + '">' + Number(d.slice(8)) + '<br><span>' + (fechado.has(d) ? 'FER' : LETRA[dow(d)]) + '</span></th>').join('');
+  const linhas = D.grupos.map((g) => {
+    const vs = D.vagas.filter((v) => v.grupo_id === g.id && v.colaborador_loja_id);
+    if (!vs.length) return '';
+    return '<tr class="gr"><td colspan="' + (dias.length + 1) + '" style="background:' + escuro(g.cor_forte) + '">Grupo ' + esc(g.letra) + ' · ' + vs.filter((v) => v.conta !== false).length + ' pessoa(s)</td></tr>' +
+      vs.map((v) => {
+        const id = String(v.colaborador_loja_id), r = R[id] || {};
+        const extra = [v.conta === false ? '<b style="color:#B3261E">não conta</b>' : '', TURNO[v.turno] || '', v.funcao !== 'operadora' && v.funcao !== 'colaborador' ? v.funcao : ''].filter(Boolean).join(' · ');
+        return '<tr><td class="n" style="background:' + (g.cor || '#fff') + '"><b>' + esc(v.codigo) + '</b> ' + esc(curto(st.nomes.get(id) || v.nome_planilha || '?')) + (extra ? '<br><small>' + extra + '</small>' : '') + '</td>' +
+          dias.map((d) => {
+            if (fechado.has(d)) return '<td class="c" style="background:#D9D9D9">' + (r[d] === 'folga_feriado' ? 'F' : '') + '</td>';
+            const t = r[d];
+            if (!t) return '<td class="c" style="background:' + (g.cor || '#fff') + '"></td>';
+            const ruim = t === 'falta' || t === 'atestado' || t === 'ferias_licenca_inss';
+            return '<td class="c" style="background:' + (ruim ? '#F4CCCC' : t === 'folga_feriado' ? '#E6E0F5' : g.cor_forte || '#ddd') + ';color:' + (ruim ? '#B3261E' : '#111') + '">' + (SIGLA[t] || '') + '</td>';
+          }).join('') + '</tr>';
+      }).join('');
+  }).join('');
+  const turnos = ['M','I','T'].filter((t) => D.vagas.some((v) => conta(v) && v.turno === t));
+  const totLinha = (rot, filtro) => '<tr><td class="n tot">' + rot + '</td>' + dias.map((d) => {
+    if (fechado.has(d)) return '<td class="tot" style="background:#D9D9D9">—</td>';
+    const n = D.vagas.filter((v) => conta(v) && (!filtro || filtro(v)) && !(R[String(v.colaborador_loja_id)] || {})[d]).length;
+    return '<td class="tot">' + n + '</td>';
+  }).join('') + '</tr>';
+  const quem = st.setor === 'frente-caixa' ? 'Operadoras' : 'Trabalhando';
+  const totais = (turnos.length > 1 ? turnos.map((t) => totLinha(quem + ' · ' + TURNO[t], (v) => v.turno === t)).join('') : '') + totLinha(quem + ' · total', null);
+  const setores = st.configs.map((c) => '<button class="chip' + (c.setor === st.setor ? ' on' : '') + '" data-s="' + c.setor + '">' + esc(c.nome || c.setor) + '</button>').join('');
+  const meses = st.meses.map((m) => '<option value="' + m + '"' + (m === st.mes ? ' selected' : '') + '>' + MESES[Number(m.slice(5))-1] + ' ' + m.slice(0,4) + '</option>').join('');
+  el.innerHTML =
+    '<div class="card noprint"><div class="row" style="margin-bottom:10px">' + setores + '</div>' +
+    '<div class="row"><span class="mut">Mês:</span><select id="sel-mes">' + meses + '</select></div></div>' +
+    '<div class="card"><div style="font-weight:700;margin-bottom:8px">' + esc(D.cfg.nome || st.setor) + ' · ' + MESES[Number(st.mes.slice(5))-1] + ' ' + st.mes.slice(0,4) + '</div>' +
+    '<div class="tw"><table class="g"><thead><tr><th class="n" style="text-align:left;padding-left:7px">Vaga · nome</th>' + cab + '</tr>' + totais + '</thead><tbody>' + linhas + totais + '</tbody></table></div>' +
+    '<div class="leg"><span><b>X</b> folga</span><span><b>F</b> folga de feriado</span><span><b>FA</b> falta</span><span><b>AT</b> atestado</span><span><b>FÉR</b> férias / licença / INSS</span><span><b>FER</b> loja fechada</span><span style="background:#FAD7A0;padding:0 6px;border-radius:4px">dia de pico</span><span style="background:#FFD54F;padding:0 6px;border-radius:4px">domingo</span><span>"não conta" = aparece, mas fica fora dos totais</span></div></div>';
+  el.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { st.setor = b.dataset.s; render(); });
+  document.getElementById('sel-mes').onchange = (ev) => { st.mes = ev.target.value; render(); };
+}
+
+// ---------- CHECKOUTS (mesma regra do Mapa dos PDVs do app) ----------
+function ordemDoDia(pdvs, quebrados) {
+  const ok = pdvs.filter((p) => !quebrados.has(p.numero)).sort((a,b) => a.ordem_abertura - b.ordem_abertura);
+  const obrig = [];
+  pdvs.filter((x) => x.sempre_aberto).sort((a,b) => a.ordem_abertura - b.ordem_abertura).forEach((p) => {
+    if (!quebrados.has(p.numero)) obrig.push(p.numero); else if (p.substituto && !quebrados.has(p.substituto)) obrig.push(p.substituto);
+  });
+  return { ordem: [...obrig, ...ok.map((p) => p.numero).filter((n) => !obrig.includes(n))], obrigatorios: obrig };
+}
+const ops = (ps, t) => ps.filter((p) => p.funcao === 'operadora' && (!t || p.turno === t));
+function distribuicaoAutomatica(ps, pdvs, quebrados, indice) {
+  const { ordem, obrigatorios } = ordemDoDia(pdvs, quebrados);
+  const girar = (a) => { const s = [...a].sort((x,y) => x.nome.localeCompare(y.nome)); const n = s.length; return n ? s.map((_, i) => s[(((i + indice*3) % n) + n) % n]) : s; };
+  const M = girar(ops(ps, 'M')), T = girar(ops(ps, 'T'));
+  const L = {}; pdvs.forEach((p) => L[p.numero] = { m:null, t:null });
+  M.slice(0, ordem.length).forEach((p, i) => L[ordem[i]].m = p.id);
+  let j = 0;
+  for (const p of obrigatorios) if (L[p].m && j < T.length) L[p].t = T[j++].id;
+  for (const p of ordem) if (!L[p].m && !L[p].t && j < T.length) L[p].t = T[j++].id;
+  for (const p of ordem) if (L[p].m && !L[p].t && j < T.length) L[p].t = T[j++].id;
+  return L;
+}
+function distribuicaoDoDia(salva, ps, pdvs, quebrados, indice) {
+  if (salva && salva.length) {
+    const m = new Set(ops(ps, 'M').map((p) => p.id)), t = new Set(ops(ps, 'T').map((p) => p.id));
+    const valida = salva.every((l) => (!l.manha || m.has(l.manha)) && (!l.tarde || t.has(l.tarde)) && (!quebrados.has(l.pdv) || (!l.manha && !l.tarde)));
+    if (valida) { const L = {}; pdvs.forEach((p) => L[p.numero] = { m:null, t:null }); salva.forEach((l) => { if (L[l.pdv]) L[l.pdv] = { m:l.manha, t:l.tarde }; }); return { L, manual:true }; }
+  }
+  return { L: distribuicaoAutomatica(ps, pdvs, quebrados, indice), manual:false };
+}
+function almocoDoDia(ps, L, pdvs, quebrados, limite) {
+  const { ordem } = ordemDoDia(pdvs, quebrados);
+  const qtdManha = ops(ps, 'M').length, dividido = qtdManha < limite, ord = [];
+  for (const p of ordem) if (L[p] && L[p].t && !L[p].m) ord.push(L[p].t);
+  for (const p of ordem) if (L[p] && L[p].t && L[p].m) ord.push(L[p].t);
+  ops(ps, 'T').forEach((p) => { if (!ord.includes(p.id)) ord.push(p.id); });
+  return { dividido, qtdManha, parte1: dividido ? ord.filter((_, i) => i % 2 === 0) : ord, parte2: dividido ? ord.filter((_, i) => i % 2 === 1) : [] };
+}
+function horariosDoDia(domingo, al) {
+  if (domingo) return [{a:'07:20',b:'08:30',r:'só manhã',m:true,t:false},{a:'08:30',b:'13:35',r:'manhã e tarde',m:true,t:true},{a:'13:35',b:'14:45',r:'só tarde',m:false,t:true}];
+  const h = [{a:'07:20',b:'11:30',r:'só manhã',m:true,t:false},{a:'11:30',b:'12:00',r:'manhã e tarde',m:true,t:true},{a:'12:00',b:'13:20',r:'manhã no almoço',m:false,t:true},{a:'13:20',b:'14:00',r:'manhã e tarde',m:true,t:true},
+    {a:'14:00',b:'15:20',r: al.dividido ? 'tarde no almoço (1ª parte)' : 'tarde no almoço',m:true,t:'w1'}];
+  if (al.dividido) h.push({a:'15:20',b:'16:40',r:'tarde no almoço (2ª parte)',m:true,t:'w2'});
+  h.push({a: al.dividido ? '16:40' : '15:20',b:'17:20',r:'manhã e tarde',m:true,t:true},{a:'17:20',b:'21:30',r:'só tarde',m:false,t:true});
+  return h;
+}
+function assentos(ps, L, pdvs, quebrados, al, h) {
+  const { ordem, obrigatorios } = ordemDoDia(pdvs, quebrados);
+  const tp = (id) => h.t === true || (h.t === 'w1' && !al.parte1.includes(id)) || (h.t === 'w2' && !al.parte2.includes(id));
+  const pres = new Set(ops(ps).filter((p) => (p.turno === 'M' && h.m) || (p.turno === 'T' && h.t && tp(p.id))).map((p) => p.id));
+  const S = {}; pdvs.forEach((p) => S[p.numero] = null);
+  for (const p of ordem) if (L[p] && L[p].m && pres.has(L[p].m)) S[p] = { id:L[p].m, papel:'manhã' };
+  for (const p of ordem) if (L[p] && !L[p].m && L[p].t && pres.has(L[p].t)) S[p] = { id:L[p].t, papel:'tarde' };
+  for (const p of ordem) if (L[p] && L[p].m && L[p].t && !S[p] && pres.has(L[p].t)) S[p] = { id:L[p].t, papel: h.m ? 'cobrindo almoço' : 'assumiu às 17:20' };
+  const sent = new Set(Object.values(S).filter(Boolean).map((x) => x.id));
+  const livres = [...pres].filter((id) => !sent.has(id));
+  for (const p of ordem) if (!S[p] && livres.length) S[p] = { id:livres.shift(), papel:'cobrindo almoço' };
+  for (const m of obrigatorios) if (!S[m]) { const de = [...ordem].reverse().find((p) => S[p] && !obrigatorios.includes(p)); if (de) { S[m] = { id:S[de].id, papel:'veio do PDV ' + de }; S[de] = null; } }
+  return { S, empac: livres };
+}
+async function renderPdv() {
+  const el = document.getElementById('conteudo');
+  const [cx, enc, pdvs, chamados] = await Promise.all([setorDados('frente-caixa'), setorDados('encarregadas-caixa').catch(() => null),
+    q(sb.from('pdv_cadastro').select('*').order('numero')), q(sb.from('pdv_chamados').select('*'))]);
+  const vagas = [...cx.vagas, ...(enc ? enc.vagas : [])];
+  const d = st.data;
+  const ids = vagas.map((v) => v.colaborador_loja_id).filter(Boolean);
+  const [regs, turnosDia, salva] = await Promise.all([registros(ids, d, d), q(sb.from('escala_turno_dia').select('*').eq('data', d)), q(sb.from('pdv_distribuicao').select('*').eq('data', d))]);
+  const aus = new Map(regs.map((r) => [String(r.colaborador_loja_id), r.tipo]));
+  const tdia = new Map(turnosDia.map((t) => [String(t.colaborador_loja_id), t.turno]));
+  const fechado = cx.feriados.find((f) => f.data === d && f.tipo === 'fechada');
+  const nome = (id) => curto(st.nomes.get(String(id)) || '?');
+  const ps = vagas.filter((v) => v.colaborador_loja_id && v.conta !== false && !aus.has(String(v.colaborador_loja_id))).map((v) => {
+    const id = String(v.colaborador_loja_id); return { id, nome: st.nomes.get(id) || v.nome_planilha || v.codigo, turno: tdia.get(id) || v.turno, base: v.turno, funcao: v.funcao };
+  });
+  const quebrados = new Set(pdvs.filter((p) => chamados.some((c) => c.pdv === p.numero && c.aberto_em <= d && (!c.resolvido_em || c.resolvido_em > d))).map((p) => p.numero));
+  const indice = Math.round(pd(d).getTime() / 86400000);
+  const { L, manual } = distribuicaoDoDia(salva.map((x) => ({ pdv:x.pdv, manha:x.manha ? String(x.manha) : null, tarde:x.tarde ? String(x.tarde) : null })), ps, pdvs, quebrados, indice);
+  const al = almocoDoDia(ps, L, pdvs, quebrados, (cx.cfg && cx.cfg.limite_almoco_dividido) || 6);
+  const domingo = dow(d) === 0;
+  const hs = horariosDoDia(domingo, al);
+  const { obrigatorios } = ordemDoDia(pdvs, quebrados);
+  const usadas = new Set(); Object.values(L).forEach((l) => { if (l.m) usadas.add(l.m); if (l.t) usadas.add(l.t); });
+  const empac = [...ps.filter((p) => p.funcao === 'embaladora'), ...ops(ps).filter((p) => !usadas.has(p.id))];
+  const encs = (t) => ps.filter((p) => p.funcao === 'encarregada' && p.turno === t).map((p) => curto(p.nome));
+  const fora = regs.filter((r) => r.tipo !== 'folga' && r.tipo !== 'folga_feriado' && ids.includes(String(r.colaborador_loja_id)));
+  const hIx = Math.min(st.hIx || 0, hs.length - 1);
+  const nav = '<div class="card noprint"><div class="row"><button class="chip" id="d-ant">‹</button><input type="date" id="d-sel" value="' + d + '"><button class="chip" id="d-prox">›</button><b>' + DIAS[dow(d)] + ', ' + ddmm(d) + '</b><button class="chip" id="d-hoje">Hoje</button></div></div>';
+  if (fechado) { el.innerHTML = nav + '<div class="card">Loja fechada (' + esc(fechado.descricao || 'feriado') + ').</div>'; ligarNav(); return; }
+  const tipo = (p) => p.tipo === 'preferencial' ? 'Preferencial' : p.tipo === '15volumes' ? 'Até 15 volumes' : '';
+  const cards = pdvs.map((p) => {
+    const l = L[p.numero] || {}, q2 = quebrados.has(p.numero), ob = obrigatorios.includes(p.numero);
+    return '<div class="pdv' + (q2 ? ' def' : '') + (ob ? ' ob' : '') + '"><h3>PDV ' + p.numero + ' <small>' + tipo(p) + (ob ? ' · sempre aberto' : '') + '</small></h3>' +
+      (q2 ? '<div class="l" style="color:#B3261E">Com defeito (chamado aberto)</div>' :
+        '<div class="l m">☀️ ' + (l.m ? esc(nome(l.m)) : '<span class="mut">—</span>') + '</div><div class="l t">🌙 ' + (l.t ? esc(nome(l.t)) : '<span class="mut">—</span>') + '</div>') + '</div>';
+  }).join('');
+  const ag = assentos(ps, L, pdvs, quebrados, al, hs[hIx]);
+  const porHorario = '<div class="row noprint" style="margin-bottom:8px">' + hs.map((h, i) => '<button class="chip' + (i === hIx ? ' on' : '') + '" data-h="' + i + '">' + h.a + '–' + h.b + '</button>').join('') + '</div>' +
+    '<div class="mut" style="margin-bottom:8px">' + hs[hIx].a + ' às ' + hs[hIx].b + ' · ' + esc(hs[hIx].r) + '</div>' +
+    '<div class="pdvs">' + pdvs.map((p) => { const a = ag.S[p.numero]; return '<div class="pdv' + (quebrados.has(p.numero) ? ' def' : '') + '"><h3>PDV ' + p.numero + '</h3>' + (quebrados.has(p.numero) ? '<div class="l" style="color:#B3261E">Com defeito</div>' : a ? '<div class="l ' + (a.papel === 'manhã' ? 'm' : 't') + '">' + esc(nome(a.id)) + '<br><small class="mut">' + esc(a.papel) + '</small></div>' : '<div class="l mut">fechado</div>') + '</div>'; }).join('') + '</div>' +
+    (ag.empac.length ? '<div style="margin-top:8px"><b>Empacotando / apoio:</b> ' + ag.empac.map((id) => esc(nome(id))).join(', ') + '</div>' : '');
+  el.innerHTML = nav +
+    '<div class="card"><div class="row" style="justify-content:space-between"><div><b>Mapa dos PDVs · ' + DIAS[dow(d)] + ', ' + ddmm(d) + '</b> <span class="mut">' + (manual ? '(distribuição ajustada à mão no app)' : '(distribuição automática, rodízio do dia)') + '</span></div>' +
+      '<div class="mut">☀️ manhã: ' + ops(ps,'M').length + ' · 🌙 tarde: ' + ops(ps,'T').length + '</div></div>' +
+      '<div class="row" style="margin:8px 0 12px;font-size:13px"><span>👩‍💼 <b>Encarregadas</b> — manhã: ' + (esc(encs('M').join(', ')) || '<span class="mut">ninguém</span>') + ' · tarde: ' + (esc(encs('T').join(', ')) || '<span class="mut">ninguém</span>') + '</span></div>' +
+      '<div class="pdvs">' + cards + '</div>' +
+      '<div style="margin-top:10px"><b>Empacotando o dia todo:</b> ' + (empac.length ? empac.map((p) => esc(curto(p.nome)) + (p.funcao === 'embaladora' ? ' (embaladora)' : '')).join(', ') : '<span class="mut">ninguém</span>') + '</div>' +
+      '<div style="margin-top:4px"><b>Almoço da tarde:</b> ' + (al.dividido ? 'dividido em 2 partes (poucas operadoras de manhã)' : 'todas juntas') + '</div>' +
+      (fora.length ? '<div style="margin-top:4px;color:#B3261E"><b>Fora hoje:</b> ' + fora.map((r) => esc(nome(r.colaborador_loja_id)) + ' (' + (SIGLA[r.tipo] || r.tipo) + ')').join(', ') + '</div>' : '') +
+    '</div>' +
+    '<div class="card"><b>Quem está em cada PDV por horário</b><div style="margin-top:8px">' + porHorario + '</div></div>';
+  ligarNav();
+  el.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { st.hIx = Number(b.dataset.h); render(); });
+}
+function ligarNav() {
+  const muda = (v) => { st.data = v; st.hIx = 0; render(); };
+  document.getElementById('d-ant').onclick = () => muda(soma(st.data, -1));
+  document.getElementById('d-prox').onclick = () => muda(soma(st.data, 1));
+  document.getElementById('d-hoje').onclick = () => muda(hojeStr());
+  document.getElementById('d-sel').onchange = (e) => e.target.value && muda(e.target.value);
+}
+
+// ---------- início ----------
+(function () {
+  let salvo = null;
+  try { salvo = JSON.parse(localStorage.getItem(LOGIN) || 'null'); } catch (e) {}
+  if (salvo) entrar(salvo); else document.getElementById('tela-login').style.display = 'block';
+  document.getElementById('l-mat').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+})();
+</script>
+</body>
+</html>
