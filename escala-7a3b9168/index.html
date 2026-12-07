@@ -54,21 +54,10 @@ tr.gr td{color:#fff;text-align:left;padding:5px 8px;font-weight:700}
 </style>
 </head>
 <body>
-<div id="tela-login" class="login" style="display:none">
-  <h1>Escala 5x2 · Loja 327</h1>
-  <p class="sub">Entre com o mesmo nome e matrícula do ULVA.</p>
-  <label>Nome</label><input id="l-nome" autocomplete="name">
-  <label>Matrícula</label><input id="l-mat" inputmode="numeric">
-  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="l-lembrar" checked style="width:auto"> Manter conectado neste aparelho</label>
-  <div style="margin-top:14px"><button class="btn" id="l-entrar" onclick="entrar()">Entrar</button></div>
-  <div id="l-erro"></div>
-  <div class="foot"><span>ULVA · by Lucas Alberto</span><span>somente leitura</span></div>
-</div>
-
-<div id="app" class="wrap" style="display:none">
+<div id="app" class="wrap">
   <div class="row" style="justify-content:space-between">
-    <div><h1>Escala 5x2 · Loja 327</h1><div class="sub" id="quem"></div></div>
-    <div class="row noprint"><button class="btn sec" onclick="window.print()">Imprimir</button><button class="btn sec" onclick="sair()">Sair</button></div>
+    <div><h1>Escala 5x2 · Loja 327</h1><div class="sub">Somente leitura · dados ao vivo do ULVA</div></div>
+    <div class="row noprint"><button class="btn sec" onclick="window.print()">Imprimir</button></div>
   </div>
   <div class="abas noprint"><button class="aba on" data-aba="escala">📅 Escala</button><button class="aba" data-aba="pdv">🛒 Checkouts (mapa dos PDVs)</button></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
@@ -77,7 +66,6 @@ tr.gr td{color:#fff;text-align:left;padding:5px 8px;font-weight:700}
 
 <script>
 const sb = window.supabase.createClient('https://llstmcmgormolhbnszap.supabase.co', 'sb_publishable_Kk5u4REY7PUWKMpx9wlZnA_BXgfqrxF');
-const LOGIN = 'ulva-escala-ver';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const LETRA = ['D','S','T','Q','Q','S','S'];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -99,32 +87,6 @@ const escuro = (hex) => { const n = parseInt(String(hex||'#888888').slice(1),16)
 const diasMes = (ym) => { const [a,m] = ym.split('-').map(Number); const n = new Date(Date.UTC(a, m, 0)).getUTCDate(); return Array.from({length:n}, (_,i) => ym + '-' + String(i+1).padStart(2,'0')); };
 function falha(msg) { document.getElementById('conteudo').innerHTML = '<div class="card erro">' + esc(msg) + '</div>'; }
 async function q(p) { const r = await p; if (r.error) throw r.error; return r.data || []; }
-
-// ---------- login (mesmo cadastro do ULVA; só gestão) ----------
-const pode = (c) => c && (c.is_admin || /supervis|gerent|coordena|diretor/i.test(c.funcao || ''));
-async function entrar(salvo) {
-  const nome = salvo ? salvo.nome : document.getElementById('l-nome').value;
-  const mat = salvo ? salvo.matricula : document.getElementById('l-mat').value.trim();
-  const box = document.getElementById('l-erro'); box.innerHTML = '';
-  if (!nome.trim() || !mat) { box.innerHTML = '<div class="erro">Preencha nome e matrícula.</div>'; return; }
-  try {
-    const cs = await q(sb.from('colaboradores').select('nome,matricula,funcao,is_admin').eq('matricula', mat));
-    const c = cs.find((x) => norm(x.nome) === norm(nome));
-    if (!c) throw new Error('Nome ou matrícula incorretos.');
-    if (!pode(c)) throw new Error('Acesso só para gerência e supervisão.');
-    st.usuario = c;
-    try { if (salvo || document.getElementById('l-lembrar').checked) localStorage.setItem(LOGIN, JSON.stringify({ nome:c.nome, matricula:String(c.matricula) })); else localStorage.removeItem(LOGIN); } catch (e) {}
-    document.getElementById('tela-login').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    document.getElementById('quem').textContent = 'Olá, ' + curto(c.nome) + ' · ' + (c.funcao || '');
-    await iniciar();
-  } catch (e) {
-    try { localStorage.removeItem(LOGIN); } catch (x) {}
-    document.getElementById('tela-login').style.display = 'block';
-    box.innerHTML = '<div class="erro">' + esc(e.message || 'Não consegui entrar.') + '</div>';
-  }
-}
-function sair() { try { localStorage.removeItem(LOGIN); } catch (e) {} location.reload(); }
 
 // ---------- carga ----------
 async function iniciar() {
@@ -341,12 +303,7 @@ function ligarNav() {
 }
 
 // ---------- início ----------
-(function () {
-  let salvo = null;
-  try { salvo = JSON.parse(localStorage.getItem(LOGIN) || 'null'); } catch (e) {}
-  if (salvo) entrar(salvo); else document.getElementById('tela-login').style.display = 'block';
-  document.getElementById('l-mat').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
-})();
+iniciar().catch((e) => falha('Não consegui carregar: ' + (e.message || e)));
 </script>
 </body>
 </html>
