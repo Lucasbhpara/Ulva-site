@@ -118,6 +118,7 @@ async function iniciar() {
     });
     st.pessoas.sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     fer.forEach((f) => st.fer.set(f.data, f));
+    try { const l = await q(sb.from('system_config').select('value').eq('key', 'escala_visivel_ate')); st.limite = (l[0] && l[0].value) || null; } catch (e) { st.limite = null; }
     const p = new URLSearchParams(location.search).get('p');
     if (p) p.split(',').forEach((id) => { if (st.pessoas.some((x) => x.id === id)) st.sel.push(id); });
     await carregarRegs();
@@ -192,8 +193,12 @@ function render() {
     h += '<div class="pess"><h3>' + esc(bonito(p.nome)) + '</h3>';
     SEMANAS.forEach((s, i) => { h += '<div class="lin"><span><span class="tag" style="background:' + s.cor + ';color:#fff">' + s.nome.split(' · ')[0] + '</span> ' + s.nome.split(' · ')[1] + '</span><b>' + (cont[i].length ? cont[i].map(ddmm).join(', ') : '—') + '</b></div>'; });
     h += '<div class="lin"><span>Folga a mais no fim de ano</span><b>' + (extras > 0 ? extras + (extras > 1 ? ' folgas' : ' folga') : 'nenhuma') + '</b></div>';
-    h += '<div class="lin"><span>Compensação em janeiro (até 31/01)</span><b>' + (comp.length ? comp.map(ddmm).join(', ') : 'nenhuma') + '</b></div>';
-    h += '<div class="lin"><span>Folgas de janeiro (04 a 31/01)</span><b>' + (jan.length ? jan.map(ddmm).join(', ') : '—') + '</b></div>';
+    if (!st.limite || st.limite >= '2027-01-31') {
+      h += '<div class="lin"><span>Compensação em janeiro (até 31/01)</span><b>' + (comp.length ? comp.map(ddmm).join(', ') : 'nenhuma') + '</b></div>';
+      h += '<div class="lin"><span>Folgas de janeiro (04 a 31/01)</span><b>' + (jan.length ? jan.map(ddmm).join(', ') : '—') + '</b></div>';
+    } else {
+      h += '<div class="lin"><span>Escala de janeiro (a partir de 04/01)</span><b>ainda não liberada</b></div>';
+    }
     h += '</div>';
   });
   h += '</div></div>';
