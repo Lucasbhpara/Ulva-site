@@ -95,6 +95,7 @@ async function iniciar() {
     q(sb.from('escala_meses').select('setor,mes')),
     q(sb.from('colaboradores_loja').select('id,nome')),
   ]);
+  try { const l = await q(sb.from('system_config').select('value').eq('key', 'escala_visivel_ate')); st.limite = (l[0] && l[0].value) || null; } catch (e) { st.limite = null; }
   const ordem = ['frente-caixa','encarregadas-caixa','repositores','acougue','frios','flv','padaria','deposito','fiscais','faxina','estacionamento'];
   st.configs = cfg.filter((c) => !/arquivado/.test(c.setor)).sort((a,b) => (ordem.indexOf(a.setor)+99)%999 - (ordem.indexOf(b.setor)+99)%999);
   st.meses = [...new Set(meses.map((m) => m.mes.slice(0,7)))].sort();
@@ -152,6 +153,7 @@ async function renderEscala() {
         const extra = [v.conta === false ? '<b style="color:#B3261E">não conta</b>' : '', TURNO[v.turno] || '', v.funcao !== 'operadora' && v.funcao !== 'colaborador' ? v.funcao : ''].filter(Boolean).join(' · ');
         return '<tr><td class="n" style="background:' + (g.cor || '#fff') + '"><b>' + esc(v.codigo) + '</b> ' + esc(curto(st.nomes.get(id) || v.nome_planilha || '?')) + (extra ? '<br><small>' + extra + '</small>' : '') + '</td>' +
           dias.map((d) => {
+            if (st.limite && d > st.limite) return '<td class="c" style="background:#F1F1F1;color:#aaa">–</td>';
             if (fechado.has(d)) return '<td class="c" style="background:#D9D9D9">' + (r[d] === 'folga_feriado' ? 'F' : '') + '</td>';
             const t = r[d];
             if (!t) return '<td class="c" style="background:' + (g.cor || '#fff') + '"></td>';
@@ -162,6 +164,7 @@ async function renderEscala() {
   }).join('');
   const turnos = ['M','I','T'].filter((t) => D.vagas.some((v) => conta(v) && v.turno === t));
   const totLinha = (rot, filtro) => '<tr><td class="n tot">' + rot + '</td>' + dias.map((d) => {
+    if (st.limite && d > st.limite) return '<td class="tot" style="background:#F1F1F1;color:#aaa">–</td>';
     if (fechado.has(d)) return '<td class="tot" style="background:#D9D9D9">—</td>';
     const n = D.vagas.filter((v) => conta(v) && (!filtro || filtro(v)) && !(R[String(v.colaborador_loja_id)] || {})[d]).length;
     return '<td class="tot">' + n + '</td>';
@@ -175,6 +178,7 @@ async function renderEscala() {
     '<div class="row"><span class="mut">Mês:</span><select id="sel-mes">' + meses + '</select></div></div>' +
     '<div class="card"><div style="font-weight:700;margin-bottom:8px">' + esc(D.cfg.nome || st.setor) + ' · ' + MESES[Number(st.mes.slice(5))-1] + ' ' + st.mes.slice(0,4) + '</div>' +
     '<div class="tw"><table class="g"><thead><tr><th class="n" style="text-align:left;padding-left:7px">Vaga · nome</th>' + cab + '</tr>' + totais + '</thead><tbody>' + linhas + totais + '</tbody></table></div>' +
+    (st.limite && dias[dias.length-1] > st.limite ? '<div class="erro" style="background:#FFF4D6;border-color:#F2D27A;color:#6B5200;margin-bottom:8px">A escala depois de ' + ddmm(st.limite) + ' ainda não foi liberada.</div>' : '') +
     '<div class="leg"><span><b>X</b> folga</span><span><b>F</b> folga de feriado</span><span><b>FA</b> falta</span><span><b>AT</b> atestado</span><span><b>FÉR</b> férias / licença / INSS</span><span><b>FER</b> loja fechada</span><span style="background:#FAD7A0;padding:0 6px;border-radius:4px">dia de pico</span><span style="background:#FFD54F;padding:0 6px;border-radius:4px">domingo</span><span>"não conta" = aparece, mas fica fora dos totais</span></div></div>';
   el.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { st.setor = b.dataset.s; render(); });
   document.getElementById('sel-mes').onchange = (ev) => { st.mes = ev.target.value; render(); };
