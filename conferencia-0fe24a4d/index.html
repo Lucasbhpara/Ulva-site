@@ -181,10 +181,11 @@ function analisar() {
     // folga no sábado (janeiro)
     dias('2027-01-02', JAN_FIM).filter((d) => dow(d) === 6 && folga(p, d)).forEach((d) => add('e', p.setor, '<b>' + esc(curto(p.nome)) + '</b> folga no sábado ' + ddmm(d), p.id + d));
     // folgas por semana (04 a 31/01)
+    // folga semanal (DSR): conta só o X; compensação (C) e feriado (F) ficam de fora
     SEMANAS.slice(1).forEach(([a, b]) => {
-      const n = dias(a, b).filter((d) => folga(p, d)).length;
-      if (n < 2) add('e', p.setor, '<b>' + esc(curto(p.nome)) + '</b> só tem ' + n + ' folga na semana ' + ddmm(a) + ' a ' + ddmm(b));
-      if (n > 3) add('e', p.setor, '<b>' + esc(curto(p.nome)) + '</b> tem ' + n + ' folgas na semana ' + ddmm(a) + ' a ' + ddmm(b));
+      const n = dias(a, b).filter((d) => folga(p, d) && !ehComp(p.R.get(d))).length;
+      if (n < 2) add('e', p.setor, '<b>' + esc(curto(p.nome)) + '</b> só tem ' + n + ' folga semanal na semana ' + ddmm(a) + ' a ' + ddmm(b));
+      if (n > 2) add('e', p.setor, '<b>' + esc(curto(p.nome)) + '</b> tem ' + n + ' folgas semanais na semana ' + ddmm(a) + ' a ' + ddmm(b) + ' (sem contar C e F)');
     });
     // compensação: 4 folgas nas duas semanas 6x1; o que faltar vira folga a mais em janeiro
     const n6 = dias(S6_INI, S6_FIM).filter((d) => folga(p, d)).length;
@@ -276,8 +277,8 @@ function renderGrade(D, mes) {
       const ok = p.extra === p.dev;
       h += '<td class="sep"></td><td class="cnt' + (ok ? '' : ' e') + '" title="8 normais + ' + p.dev + ' de compensação">' + n + '</td><td class="cnt">' + p.dev + '</td>';
     } else {
-      const n = D.filter((d) => folga(p, d)).length;
-      h += '<td class="sep"></td><td class="cnt' + ((st.sem > 0 && (n < 2 || n > 3)) ? ' e' : '') + '">' + n + '</td>';
+      const n = D.filter((d) => folga(p, d) && !ehComp(p.R.get(d))).length, nc = D.filter((d) => ehComp(p.R.get(d))).length;
+      h += '<td class="sep"></td><td class="cnt' + ((st.sem > 0 && n !== 2) ? ' e' : '') + '" title="folgas semanais (X), sem contar C e F">' + n + (nc ? ' <span style="color:var(--comp)">+' + nc + 'C</span>' : '') + '</td>';
     }
     h += '</tr>';
   });
