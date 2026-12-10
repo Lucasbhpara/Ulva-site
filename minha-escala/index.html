@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E1B2C">
+<title>Minha escala · Loja 327 · ULVA</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#F3F5F8;--card:#fff;--line:#E1E6EE;--ink:#0E1B2C;--txt:#3D4B5F;--mut:#6B7A90;--azul:#2F7BFF;--azul2:#1F66E5;--claro:#E8F0FF;
+--folga:#2E9E6B;--folgac:#DDF3E8;--fer:#6B5BD6;--ferc:#E9E5FB;--fech:#5F6B7D;--fechc:#E4E7EC}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:16px 14px 28px}
+.top{background:linear-gradient(160deg,#16273D,#0E1B2C);color:#fff;border-radius:18px;padding:18px 20px;margin-bottom:14px}
+.top .marca{font-size:13px;letter-spacing:.12em;color:#9FB6D8;font-weight:700}
+.top h1{margin:4px 0 0;font-size:24px;line-height:1.2}
+.top p{margin:4px 0 0;color:#C9D6EA;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+label{display:block;font-weight:700;font-size:15px;margin:12px 0 6px}
+label:first-of-type{margin-top:0}
+input[type=text],input[type=tel]{width:100%;font:inherit;font-size:18px;padding:13px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus{outline:none;border-color:var(--azul)}
+.lembrar{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-size:15px;color:var(--txt)}
+.lembrar input{width:22px;height:22px}
+.btn{display:block;width:100%;border:0;background:var(--azul);color:#fff;border-radius:12px;padding:15px 18px;font:inherit;font-size:18px;font-weight:700;cursor:pointer;margin-top:14px}
+.btn:active{background:var(--azul2)}
+.btn:disabled{opacity:.6}
+.link{background:none;border:0;color:var(--azul);font:inherit;font-weight:700;cursor:pointer;padding:6px 0}
+.dica{color:var(--mut);font-size:14px;margin-top:12px}
+.erro{background:#FBEAEA;border:1px solid #E8B4B0;color:#B3261E;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+.quem{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.quem b{font-size:19px}
+.quem small{display:block;color:var(--mut);font-size:14px}
+.tabs{display:flex;background:#E9EDF3;border-radius:12px;padding:4px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:transparent;font:inherit;font-weight:700;font-size:16px;padding:10px;border-radius:9px;color:var(--txt);cursor:pointer}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(14,27,44,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.nav button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:22px;font-weight:700;color:var(--ink);cursor:pointer}
+.nav button:disabled{opacity:.35}
+.nav .meio{text-align:center;flex:1}
+.nav .meio b{display:block;font-size:17px}
+.nav .meio .hoje{border:0;background:none;color:var(--azul);font:inherit;font-size:14px;font-weight:700;width:auto;height:auto;padding:2px 6px}
+.dia{border-radius:16px;padding:26px 18px;text-align:center;border:1px solid var(--line)}
+.dia .st{font-size:30px;font-weight:800;line-height:1.15}
+.dia .sub{font-size:17px;margin-top:8px;color:var(--txt)}
+.dia.trab{background:var(--claro);border-color:#C9DBFF}.dia.trab .st{color:var(--azul2)}
+.dia.folga{background:var(--folgac);border-color:#B5E2CB}.dia.folga .st{color:var(--folga)}
+.dia.fer{background:var(--ferc);border-color:#D2CBF5}.dia.fer .st{color:var(--fer)}
+.dia.fech{background:var(--fechc)}.dia.fech .st{color:var(--fech)}
+.dia.bloq{background:#fff}.dia.bloq .st{color:var(--mut);font-size:22px}
+.prox{margin-top:12px;font-size:15px;color:var(--txt);text-align:center}
+.sem .lin{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;margin-bottom:8px;border:1px solid var(--line);background:#fff}
+.sem .lin.hoje{box-shadow:inset 0 0 0 2px var(--azul)}
+.sem .d{width:58px;flex:none}
+.sem .d b{display:block;font-size:16px}
+.sem .d span{font-size:13px;color:var(--mut)}
+.sem .s{flex:1;font-weight:700;font-size:16px}
+.sem .s small{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.sem .lin.folga{background:var(--folgac);border-color:#B5E2CB}.sem .lin.folga .s{color:var(--folga)}
+.sem .lin.fer{background:var(--ferc);border-color:#D2CBF5}.sem .lin.fer .s{color:var(--fer)}
+.sem .lin.fech{background:var(--fechc)}.sem .lin.fech .s{color:var(--fech)}
+.sem .lin.bloq .s{color:var(--mut);font-weight:600}
+.resumo{text-align:center;color:var(--txt);font-size:15px;margin-top:4px}
+.aviso{background:#FFF7E6;border:1px solid #F2D49B;color:#7A5200;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.foot{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:20px;border-top:1px solid var(--line);padding-top:10px}
+.oculto{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="marca">ULVA · LOJA 327</div>
+    <h1>Minha escala</h1>
+    <p>Veja os seus dias de trabalho e de folga</p>
+  </div>
+
+  <div id="telaLogin" class="card">
+    <form id="form" autocomplete="on">
+      <label for="nome">Primeiro nome</label>
+      <input id="nome" type="text" placeholder="Ex.: Maria" autocomplete="given-name" autocapitalize="words" required>
+      <label for="sobrenome">Sobrenome</label>
+      <input id="sobrenome" type="text" placeholder="Um dos seus sobrenomes" autocomplete="family-name" autocapitalize="words" required>
+      <label for="mat">Matrícula</label>
+      <input id="mat" type="tel" inputmode="numeric" placeholder="Só os números" required>
+      <div class="lembrar"><input id="lembrar" type="checkbox" checked><span>Lembrar neste celular</span></div>
+      <button class="btn" id="entrar" type="submit">Ver minha escala</button>
+      <div id="erro" class="erro oculto"></div>
+      <div class="dica">Digite como está no seu cadastro da loja. Se não conseguir, fale com a Rosilene ou com o seu encarregado.</div>
+    </form>
+  </div>
+
+  <div id="telaEscala" class="oculto">
+    <div class="card quem">
+      <div><b id="qNome"></b><small id="qSetor"></small></div>
+      <button class="link" id="sair">Sair</button>
+    </div>
+    <div class="tabs"><button id="tDia" class="on">Dia</button><button id="tSem">Semana</button></div>
+    <div id="vDia" class="card"></div>
+    <div id="vSem" class="card oculto"></div>
+  </div>
+
+  <div class="foot"><span>ULVA · by Lucas Alberto</span><span>Somente leitura</span></div>
+</div>
+
+<script>
+const sb = window.supabase.createClient('https://llstmcmgormolhbnszap.supabase.co', 'sb_publishable_Kk5u4REY7PUWKMpx9wlZnA_BXgfqrxF');
+const CHAVE = 'ulva_minha_escala_v1';
+const INICIO = iso(new Date(2026, 11, 1));
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const DABR = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const TURNO = {M:'Manhã', T:'Tarde', I:'Intermediário', U:''};
+// Horário padrão da loja (seg a sáb). Nas semanas 6x1 do fim de ano: 7h + 2h de almoço.
+const HORA = {M:['07:20','17:20'], T:['11:20','21:20']};
+const HORA6x1 = {M:['07:20','16:20'], T:['12:20','21:20']};
+
+let D = null, dataDia = hoje(), segSemana = segunda(hoje());
+
+function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function hoje(){ const d=new Date(); d.setHours(12,0,0,0); return d; }
+function deIso(s){ const [a,m,d]=s.split('-').map(Number); return new Date(a,m-1,d,12); }
+function mais(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+function segunda(d){ const w=(d.getDay()+6)%7; return mais(d,-w); }
+function ddmm(d){ return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function ler(){ try{ return JSON.parse(localStorage.getItem(CHAVE)||'null'); }catch(e){ return null; } }
+function gravar(v){ try{ v ? localStorage.setItem(CHAVE, JSON.stringify(v)) : localStorage.removeItem(CHAVE); }catch(e){} }
+
+async function buscar(nome, sobrenome, mat){
+  const { data, error } = await sb.rpc('escala_minha', { p_nome:nome, p_sobrenome:sobrenome, p_matricula:mat });
+  if (error) throw error;
+  return data;
+}
+
+document.getElementById('form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const nome=document.getElementById('nome').value.trim(), sob=document.getElementById('sobrenome').value.trim(), mat=document.getElementById('mat').value.trim();
+  const bt=document.getElementById('entrar'), er=document.getElementById('erro');
+  er.classList.add('oculto'); bt.disabled=true; bt.textContent='Procurando…';
+  try{
+    const r = await buscar(nome, sob, mat);
+    if(!r){ er.textContent='Não encontramos esses dados. Confira o nome, o sobrenome e a matrícula.'; er.classList.remove('oculto'); }
+    else{
+      gravar(document.getElementById('lembrar').checked ? {nome, sob, mat} : null);
+      abrir(r);
+    }
+  }catch(x){ er.textContent='Sem conexão no momento. Tente de novo em instantes.'; er.classList.remove('oculto'); }
+  bt.disabled=false; bt.textContent='Ver minha escala';
+});
+
+document.getElementById('sair').onclick=()=>{ gravar(null); D=null; document.getElementById('telaEscala').classList.add('oculto'); document.getElementById('telaLogin').classList.remove('oculto'); document.getElementById('form').reset(); document.getElementById('lembrar').checked=true; };
+document.getElementById('tDia').onclick=()=>aba('dia');
+document.getElementById('tSem').onclick=()=>aba('sem');
+function aba(a){
+  document.getElementById('tDia').classList.toggle('on',a==='dia'); document.getElementById('tSem').classList.toggle('on',a==='sem');
+  document.getElementById('vDia').classList.toggle('oculto',a!=='dia'); document.getElementById('vSem').classList.toggle('oculto',a!=='sem');
+}
+
+function abrir(r){
+  D = r;
+  D.mapa = {}; (r.folgas||[]).forEach(f=>D.mapa[f.data]=f.tipo);
+  D.fech = {}; (r.fechada||[]).forEach(f=>D.fech[f.data]=f.descricao);
+  D.s6 = new Set(r.semanas_6x1||[]);
+  document.getElementById('qNome').textContent = r.nome;
+  const t = TURNO[r.turno] ? ' · Turno da '+TURNO[r.turno].toLowerCase() : '';
+  document.getElementById('qSetor').textContent = (r.setor||'Sem setor na escala') + (r.turno==='I'?' · Turno intermediário':t);
+  document.getElementById('telaLogin').classList.add('oculto');
+  document.getElementById('telaEscala').classList.remove('oculto');
+  dataDia = hoje(); segSemana = segunda(hoje());
+  desenhar();
+}
+
+function status(d){
+  const s = iso(d);
+  if (!D.tem_escala) return {c:'bloq', t:'Sem escala', sub:'Você ainda não está em uma escala. Fale com o seu encarregado.'};
+  if (s < INICIO) return {c:'bloq', t:'Fora do período', sub:''};
+  if (D.visivel_ate && s > D.visivel_ate) return {c:'bloq', t:'Escala ainda não liberada', sub:'Os dias a partir de '+ddmm(mais(deIso(D.visivel_ate),1))+' aparecem aqui quando forem liberados.'};
+  if (D.fech[s]) return {c:'fech', t:'Loja fechada', sub:D.fech[s]};
+  const tp = D.mapa[s];
+  if (tp==='folga') return {c:'folga', t:'Folga', sub:'Bom descanso!'};
+  if (tp==='folga_feriado') return {c:'fer', t:'Folga de feriado', sub:''};
+  return {c:'trab', t:'Trabalho', sub:horario(d)};
+}
+function horario(d){
+  if (d.getDay()===0) return 'Domingo · jornada de 6 horas';
+  const sem6 = D.s6.has(iso(segunda(d)));
+  const h = (sem6?HORA6x1:HORA)[D.turno];
+  if (!h) return sem6 ? 'Semana 6x1 do fim de ano' : '';
+  return 'Das '+h[0]+' às '+h[1]+(sem6?' (semana 6x1)':'');
+}
+
+function desenhar(){ desenharDia(); desenharSemana(); }
+
+function desenharDia(){
+  const d=dataDia, st=status(d), eHoje=iso(d)===iso(hoje());
+  const ant = iso(mais(d,-1)) < INICIO, prox = D.visivel_ate && iso(mais(d,1)) > D.visivel_ate && iso(d) >= D.visivel_ate;
+  let proxFolga='';
+  if (st.c!=='bloq'){
+    for(let i=1;i<=40;i++){ const x=mais(d,i), s=status(x); if(s.c==='bloq') break; if(s.c==='folga'||s.c==='fer'||s.c==='fech'){ proxFolga='Próximo dia de folga: <b>'+DIAS[x.getDay()].toLowerCase()+', '+ddmm(x)+'</b>'; break; } }
+  }
+  document.getElementById('vDia').innerHTML =
+    '<div class="nav"><button id="dAnt" '+(ant?'disabled':'')+' aria-label="Dia anterior">‹</button>'+
+    '<div class="meio"><b>'+(eHoje?'Hoje, ':'')+DIAS[d.getDay()].toLowerCase()+'</b>'+d.getDate()+' de '+MESES[d.getMonth()]+
+    (eHoje?'':'<br><button class="hoje" id="dHoje">voltar para hoje</button>')+'</div>'+
+    '<button id="dProx" '+(prox?'disabled':'')+' aria-label="Próximo dia">›</button></div>'+
+    '<div class="dia '+st.c+'"><div class="st">'+esc(st.t)+'</div>'+(st.sub?'<div class="sub">'+esc(st.sub)+'</div>':'')+'</div>'+
+    (proxFolga?'<div class="prox">'+proxFolga+'</div>':'');
+  document.getElementById('dAnt').onclick=()=>{dataDia=mais(dataDia,-1);desenharDia();};
+  document.getElementById('dProx').onclick=()=>{dataDia=mais(dataDia,1);desenharDia();};
+  const h=document.getElementById('dHoje'); if(h) h.onclick=()=>{dataDia=hoje();desenharDia();};
+}
+
+function desenharSemana(){
+  const s=segSemana, fim=mais(s,6);
+  const ant = iso(fim) < INICIO || iso(mais(s,-1)) < INICIO;
+  const prox = D.visivel_ate && iso(fim) >= D.visivel_ate;
+  let html='', folgas=0;
+  for(let i=0;i<7;i++){
+    const d=mais(s,i), st=status(d), eHoje=iso(d)===iso(hoje());
+    if(st.c==='folga'||st.c==='fer'||st.c==='fech') folgas++;
+    html+='<div class="lin '+st.c+(eHoje?' hoje':'')+'"><div class="d"><b>'+DABR[d.getDay()]+'</b><span>'+ddmm(d)+'</span></div>'+
+      '<div class="s">'+esc(st.t)+(st.sub && st.c!=='folga'?'<small>'+esc(st.sub)+'</small>':'')+'</div></div>';
+  }
+  const sem6 = D.s6.has(iso(s));
+  document.getElementById('vSem').innerHTML =
+    '<div class="nav"><button id="sAnt" '+(ant?'disabled':'')+' aria-label="Semana anterior">‹</button>'+
+    '<div class="meio"><b>'+ddmm(s)+' a '+ddmm(fim)+'</b>'+
+    (iso(s)===iso(segunda(hoje()))?'esta semana':'<button class="hoje" id="sHoje">voltar para esta semana</button>')+'</div>'+
+    '<button id="sProx" '+(prox?'disabled':'')+' aria-label="Próxima semana">›</button></div>'+
+    (sem6?'<div class="aviso">Semana 6x1 do fim de ano, combinada na convenção coletiva.</div>':'')+
+    '<div class="sem">'+html+'</div><div class="resumo">'+folgas+(folgas===1?' dia sem trabalho':' dias sem trabalho')+' nesta semana</div>';
+  document.getElementById('sAnt').onclick=()=>{segSemana=mais(segSemana,-7);desenharSemana();};
+  document.getElementById('sProx').onclick=()=>{segSemana=mais(segSemana,7);desenharSemana();};
+  const h=document.getElementById('sHoje'); if(h) h.onclick=()=>{segSemana=segunda(hoje());desenharSemana();};
+}
+
+// Entrada automática quando o celular lembra os dados
+(async()=>{
+  const g = ler();
+  if(!g) return;
+  document.getElementById('nome').value=g.nome; document.getElementById('sobrenome').value=g.sob; document.getElementById('mat').value=g.mat;
+  try{ const r=await buscar(g.nome,g.sob,g.mat); if(r) abrir(r); else gravar(null); }catch(e){}
+})();
+</script>
+</body>
+</html>
