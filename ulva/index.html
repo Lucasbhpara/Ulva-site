@@ -14955,6 +14955,12 @@ async function e5CarregarHorariosBase() {
   ]);
   if (h.error) throw new Error('Rode supabase/escala_horarios.sql no Supabase. (' + h.error.message + ')');
   e.horarios = h.data || [];
+  e.hcolab = {};
+  const idsH = (e.vagas || []).map((v) => String(v.colaborador_loja_id || '')).filter(Boolean);
+  if (idsH.length) {
+    const hc = await sb.from('escala_horario_colab').select('*').in('colaborador_loja_id', idsH);
+    if (!hc.error) (hc.data || []).forEach((r) => { (e.hcolab[r.colaborador_loja_id] = e.hcolab[r.colaborador_loja_id] || {})[r.dia_tipo] = r; });
+  }
   e.hcfg = c.data || { setor: e.setor, minimo_semana: 8, minimo_domingo: 8 };
   e.cenarios = s.data || [];
 }
@@ -15021,9 +15027,11 @@ function e5PessoasDoDia() {
     const nome = e5Curto(e5Nome(id) || v.nome_planilha || '?');
     if (off) { folgando.push({ nome, tipo: cen && folgaCen ? 'folga' : tipo }); return; }
     const turno = h.turnoDia[id] || v.turno;
-    const hr = e5HorarioTurno(turno, domingo) || (turno === 'U' ? null : e5HorarioTurno('U', domingo));
-    if (!hr) { semHorario.push({ nome, turno }); return; }
-    pessoas.push({ id, v, nome, turno, trocouTurno: !!h.turnoDia[id], ent: e5Min(hr.entrada), sai: e5Min(hr.saida), alm: Number(hr.almoco_min) || 0,
+    const hrT = e5HorarioTurno(turno, domingo) || (turno === 'U' ? null : e5HorarioTurno('U', domingo));
+    const prop = !h.turnoDia[id] && e.hcolab && e.hcolab[id] && e.hcolab[id][domingo ? 'domingo' : 'semana'];
+    const hr = prop ? { entrada: prop.entrada, saida: prop.saida, almoco_min: hrT ? hrT.almoco_min : (domingo ? 60 : 80), almoco_inicio: hrT ? hrT.almoco_inicio : null } : hrT;
+    if (!hr) { semHorario.push({ id, nome, turno }); return; }
+    pessoas.push({ id, v, nome, turno, proprio: !!prop, trocouTurno: !!h.turnoDia[id], ent: e5Min(hr.entrada), sai: e5Min(hr.saida), alm: Number(hr.almoco_min) || 0,
       almocoTurno: e5Min(hr.almoco_inicio), almocoDia: h.almDia[id] != null ? h.almDia[id] : null });
   });
   const ordem = { M: 0, I: 1, T: 2, U: 3 };
@@ -15101,8 +15109,9 @@ function e5RenderHorarios() {
       const [cf, cb] = E5_TURNO_COR[p.turno] || E5_TURNO_COR.U;
       const alm = p.almoco != null ? '<div style="position:absolute;left:' + pct(p.almoco) + ';width:calc(' + pct(p.almoco + p.alm) + ' - ' + pct(p.almoco) + ');top:0;height:100%;background:' + cb + ';border:1.5px solid ' + cf + ';font-size:10.5px;color:' + cf + ';text-align:center;line-height:18px;font-weight:700">' + e5Hm(p.almoco) + '</div>' : '';
       return '<div style="display:flex;align-items:center;gap:8px;margin:3px 0">' +
-        '<div style="width:220px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + rupEsc(p.nome) + '"><b>' + rupEsc(p.nome) + '</b> <span style="color:var(--text-muted);font-size:11px">' + E5_TURNO_NOME[p.turno] + (p.trocouTurno ? ' (só hoje)' : '') + '</span></div>' +
-        '<div style="width:92px;display:flex;gap:2px">' +
+        '<div style="width:220px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + rupEsc(p.nome) + '"><b>' + rupEsc(p.nome) + '</b> <span style="color:var(--text-muted);font-size:11px">' + E5_TURNO_NOME[p.turno] + (p.trocouTurno ? ' (só hoje)' : '') + (p.proprio ? ' · horário próprio' : '') + '</span></div>' +
+        '<div style="width:116px;display:flex;gap:2px">' +
+          '<button class="e5-mini2" title="Horário fixo desta pessoa" onclick="e5HorarioPessoa(\'' + p.id + '\')">🕘</button>' +
           '<button class="e5-mini2" title="Almoço 10 min antes" onclick="e5MoverAlmoco(\'' + p.id + '\',-10)">◀</button>' +
           '<button class="e5-mini2" title="Almoço 10 min depois" onclick="e5MoverAlmoco(\'' + p.id + '\',10)">▶</button>' +
           (p.almocoDia != null ? '<button class="e5-mini2" title="Voltar ao almoço do turno" onclick="e5MoverAlmoco(\'' + p.id + '\',0)">↺</button>' : '') +
@@ -15112,7 +15121,7 @@ function e5RenderHorarios() {
           '<div style="position:absolute;left:' + pct(p.ent) + ';width:calc(' + pct(p.sai) + ' - ' + pct(p.ent) + ');top:0;height:100%;background:' + cf + ';border-radius:5px;overflow:hidden">' +
           '</div>' + alm + '</div></div>';
     }).join('');
-    const regua = '<div style="display:flex;gap:8px"><div style="width:328px"></div><div style="flex:1;position:relative;height:18px">' + horas.map((t) => '<span style="position:absolute;left:' + pct(t) + ';transform:translateX(-50%);font-size:11px;color:var(--text-muted)">' + e5Hm(t) + '</span>').join('') + '</div></div>';
+    const regua = '<div style="display:flex;gap:8px"><div style="width:352px"></div><div style="flex:1;position:relative;height:18px">' + horas.map((t) => '<span style="position:absolute;left:' + pct(t) + ';transform:translateX(-50%);font-size:11px;color:var(--text-muted)">' + e5Hm(t) + '</span>').join('') + '</div></div>';
     corpo =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0">' +
         kpi('Trabalhando no dia', pessoas.length + ' <span style="font-size:13px;color:var(--text-muted);font-weight:500">de ' + tot + '</span>') +
@@ -15123,11 +15132,11 @@ function e5RenderHorarios() {
       (avisos.length ? '<div class="pq-card" style="border-color:#E9C88F;background:#FFF7EA">' + avisos.map(rupEsc).join('<br>') + '</div>' : '') +
       '<div class="pq-card"><b>Pessoas trabalhando a cada 10 minutos</b>' + g +
         '<div style="font-size:12px;color:var(--text-muted)">Verde: no mínimo ou acima · laranja: abaixo do mínimo · cinza: loja fechada (antes de abrir e fechamento) · linha vermelha: mínimo desejado. Passe o mouse na barra para ver o horário.</div></div>' +
-      '<div class="pq-card"><b>Horário de cada um</b><div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px">◀ ▶ adianta ou atrasa o almoço em 10 minutos só neste dia · ↺ volta ao almoço do turno · ⇄ troca o turno só neste dia.' + (pessoas.some((p) => p.auto) ? ' Turnos sem horário de almoço fixo têm o almoço escalonado automaticamente.' : '') + '</div>' +
+      '<div class="pq-card"><b>Horário de cada um</b><div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px">◀ ▶ adianta ou atrasa o almoço em 10 minutos só neste dia · ↺ volta ao almoço do turno · ⇄ troca o turno só neste dia · 🕘 horário fixo da pessoa (vale para todos os dias, no lugar do horário do turno).' + (pessoas.some((p) => p.auto) ? ' Turnos sem horário de almoço fixo têm o almoço escalonado automaticamente.' : '') + '</div>' +
         regua + linhas + '</div>';
   }
   const listaFolga = folgando.length ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:8px"><b>De folga ou fora:</b> ' + folgando.map((x) => rupEsc(x.nome) + (x.tipo && x.tipo !== 'folga' ? ' (' + (E5_SIGLA[x.tipo] || x.tipo) + ')' : '')).join(', ') + '</div>' : '';
-  const listaSem = semHorario.length ? '<div style="font-size:12.5px;color:var(--red);margin-top:6px"><b>Sem horário cadastrado para o turno:</b> ' + semHorario.map((x) => rupEsc(x.nome) + ' (' + E5_TURNO_NOME[x.turno] + ')').join(', ') + '</div>' : '';
+  const listaSem = semHorario.length ? '<div style="font-size:12.5px;color:var(--red);margin-top:6px"><b>Sem horário cadastrado para o turno:</b> ' + semHorario.map((x) => '<a href="#" onclick="e5HorarioPessoa(\'' + x.id + '\');return false" title="Definir horário desta pessoa">' + rupEsc(x.nome) + '</a> (' + E5_TURNO_NOME[x.turno] + ')').join(', ') + '</div>' : '';
   const resumoTurnos = ['M', 'I', 'T', 'U'].map((t) => { const r = e5HorarioTurno(t, domingo); return r ? '<span style="margin-right:14px"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + E5_TURNO_COR[t][0] + '"></span> <b>' + E5_TURNO_NOME[t] + '</b> ' + String(r.entrada).slice(0, 5) + '–' + String(r.saida).slice(0, 5) + (r.almoco_inicio ? ' · almoço ' + String(r.almoco_inicio).slice(0, 5) : ' · almoço escalonado') + ' (' + r.almoco_min + ' min)</span>' : ''; }).join('');
   el.innerHTML = '<style>.e5-mini2{border:1px solid var(--border,#d9dde3);background:#EEF6F1;color:#2F7D5B;border-radius:6px;width:22px;height:20px;font-size:11px;cursor:pointer;padding:0}</style>' +
     cabecalho('Escala 5x2 · Horários do dia', 'Quem está trabalhando em cada horário, com o almoço de cada um. Usa as folgas da escala (ou de uma opção em rascunho).') +
@@ -15177,6 +15186,34 @@ async function e5MoverAlmoco(id, delta) {
     }
     e5RenderHorarios();
   } catch (err) { mostrarToast('Não consegui salvar: ' + err.message, 'erro'); }
+}
+function e5HorarioPessoa(id) {
+  const e = estado.e5;
+  const v = e.vagas.find((x) => String(x.colaborador_loja_id) === id);
+  const meu = (e.hcolab && e.hcolab[id]) || {};
+  const hm = (t) => (t ? String(t).slice(0, 5) : '');
+  const linha = (tipo, tit) => {
+    const r = meu[tipo] || {}, t = e5HorarioTurno(v.turno, tipo === 'domingo') || e5HorarioTurno('U', tipo === 'domingo');
+    return '<tr><td style="padding:4px 6px"><b>' + tit + '</b><div style="font-size:11px;color:var(--text-muted)">turno: ' + (t ? hm(t.entrada) + '–' + hm(t.saida) : 'sem horário') + '</div></td>' +
+      '<td><input type="time" step="600" class="campo-input" style="margin:0" id="hp-ent-' + tipo + '" value="' + hm(r.entrada) + '"></td>' +
+      '<td><input type="time" step="600" class="campo-input" style="margin:0" id="hp-sai-' + tipo + '" value="' + hm(r.saida) + '"></td></tr>';
+  };
+  abrirModal('Horário de ' + rupEsc(e5Curto(e5Nome(id) || v.nome_planilha || '')),
+    '<div style="font-size:12.5px;color:var(--text-muted)">Preencha só se esta pessoa tiver horário diferente do turno (' + E5_TURNO_NOME[v.turno] + '). Deixe vazio para seguir o horário do turno do setor. Vale para todos os dias e aparece na Minha escala.</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"><tr style="color:var(--text-muted);font-size:12px"><td></td><td>Entrada</td><td>Saída</td></tr>' +
+    linha('semana', 'Segunda a sábado') + linha('domingo', 'Domingo') + '</table>',
+    'Salvar', async () => {
+      try {
+        for (const tipo of ['semana', 'domingo']) {
+          const ent = document.getElementById('hp-ent-' + tipo).value, sai = document.getElementById('hp-sai-' + tipo).value;
+          let r;
+          if (ent && sai) r = await sb.from('escala_horario_colab').upsert({ colaborador_loja_id: id, dia_tipo: tipo, entrada: ent, saida: sai, registrado_por: e5Autor(), atualizado_em: new Date().toISOString() });
+          else r = await sb.from('escala_horario_colab').delete().eq('colaborador_loja_id', id).eq('dia_tipo', tipo);
+          if (r.error) throw r.error;
+        }
+        fecharModal(); mostrarToast('Horário salvo.'); e5AbrirHorarios(e.hor && e.hor.data);
+      } catch (err) { mostrarToast('Não consegui salvar: ' + err.message, 'erro'); }
+    });
 }
 function e5TrocarTurnoDia(id) {
   const e = estado.e5, h = e.hor;
