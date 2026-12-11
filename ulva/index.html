@@ -13962,6 +13962,7 @@ function e5Render() {
     '<div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
       '<button class="chip" onclick="e5Mes(-1)">‹</button><b style="min-width:150px;text-align:center;">' + E5_MESES[e.mes - 1] + ' de ' + e.ano + (dias[dias.length - 1].slice(5, 7) !== String(e.mes).padStart(2, '0') ? '<span style="font-weight:500;font-size:12px;color:var(--text-muted)"> · até ' + e5Ddmm(dias[dias.length - 1]) + '</span>' : '') + '</b><button class="chip" onclick="e5Mes(1)">›</button>' +
       '<span style="flex:1"></span>' +
+      '<button class="btn-acao" onclick="e5AbrirSemanaHor()">🗓 Horários da semana</button>' +
       '<button class="btn-acao secundario" onclick="e5AbrirHorarios()">⏰ Horários do dia</button>' +
       '<button class="btn-acao secundario" onclick="e5AbrirOpcoes()">🗂 Opções de escala</button>' +
       '<button class="btn-acao" onclick="e5Gerar()">' + (gerado ? 'Gerar de novo' : 'Gerar escala do mês') + '</button>' +
@@ -15277,6 +15278,167 @@ function e5EditarHorarios() {
   };
   document.querySelectorAll('#modal-corpo input').forEach((i) => i.addEventListener('input', total));
   total();
+}
+
+// ---------- horários da semana (grade por setor, cada célula editável) ----------
+// Tabela escala_horario_dia: o horário de cada pessoa em cada dia. É o que aparece na Minha escala.
+async function e5AbrirSemanaHor(seg) {
+  const e = estado.e5;
+  try {
+    if (!e.vagas) await e5Carregar();
+    const base = e5Segunda(seg || (e.sh && e.sh.seg) || e5Hoje());
+    const dias = [0, 1, 2, 3, 4, 5, 6].map((i) => e5Soma(base, i));
+    const ids = [...new Set(e.vagas.filter((v) => v.colaborador_loja_id).map((v) => String(v.colaborador_loja_id)))];
+    const h = await sb.from('escala_horarios').select('*').eq('setor', e.setor);
+    if (h.error) throw h.error;
+    e.horarios = h.data || [];
+    const regs = {}, hd = {};
+    for (let i = 0; i < ids.length; i += 150) {
+      const [f, x] = await Promise.all([
+        sb.from('escala_folgas').select('colaborador_loja_id,data,tipo').in('colaborador_loja_id', ids.slice(i, i + 150)).gte('data', dias[0]).lte('data', dias[6]),
+        sb.from('escala_horario_dia').select('*').in('colaborador_loja_id', ids.slice(i, i + 150)).gte('data', dias[0]).lte('data', dias[6]),
+      ]);
+      if (f.error) throw f.error;
+      if (x.error) throw new Error('Tabela escala_horario_dia não encontrada. (' + x.error.message + ')');
+      (f.data || []).forEach((r) => { (regs[r.colaborador_loja_id] = regs[r.colaborador_loja_id] || {})[r.data] = r.tipo; });
+      (x.data || []).forEach((r) => { (hd[r.colaborador_loja_id] = hd[r.colaborador_loja_id] || {})[r.data] = r; });
+    }
+    e.sh = { seg: base, dias, ids, regs, hd };
+    e.verHorarios = false; e.verOpcoes = false;
+    e5RenderSemanaHor();
+  } catch (err) { mostrarToast('Não consegui carregar os horários da semana: ' + err.message, 'erro'); }
+}
+function e5SemHorSetor(s) { estado.e5.setor = s; e5Carregar().then(() => e5AbrirSemanaHor()).catch((err) => mostrarToast(err.message, 'erro')); }
+function e5Semana6x1(seg) { return ((estado.e5.cfg && estado.e5.cfg.semanas_6x1) || []).includes(seg); }
+// horário padrão do turno no dia; nas semanas 6x1: 7h de trabalho + 2h de almoço (manhã sai 1h mais cedo, tarde entra 1h mais tarde)
+function e5PadraoDia(turno, data) {
+  const dom = e5Dow(data) === 0;
+  const r = e5HorarioTurno(turno, dom) || e5HorarioTurno('U', dom);
+  if (!r) return null;
+  let ent = e5Min(r.entrada), sai = e5Min(r.saida);
+  if (!dom && e5Semana6x1(e5Segunda(data))) { if (turno === 'T') ent = sai - 540; else sai = ent + 540; }
+  return { entrada: e5Hm(ent), saida: e5Hm(sai) };
+}
+function e5SemHorPessoas() {
+  const e = estado.e5, vistos = new Set(), out = [];
+  e.vagas.forEach((v) => {
+    const id = v.colaborador_loja_id ? String(v.colaborador_loja_id) : '';
+    if (!id || vistos.has(id)) return;
+    vistos.add(id);
+    out.push({ id, v, nome: e5Curto(e5Nome(id) || v.nome_planilha || '?'), grupo: (e.grupos.find((g) => g.id === v.grupo_id) || {}).letra || '' });
+  });
+  return out;
+}
+function e5SemHorCelula(p, d) {
+  const e = estado.e5, s = e.sh;
+  const fech = (e.feriados || []).some((f) => f.tipo === 'fechada' && f.data === d);
+  if (fech) return '<td class="sh-off">FECHADA</td>';
+  const tp = (s.regs[p.id] || {})[d];
+  if (tp) return '<td class="sh-off">' + (tp === 'folga' ? 'FOLGA' : (E5_SIGLA[tp] || tp)) + '</td>';
+  const r = (s.hd[p.id] || {})[d];
+  const txt = r ? String(r.entrada).slice(0, 5) + ' – ' + String(r.saida).slice(0, 5) : '—';
+  return '<td class="sh-cel' + (r ? '' : ' vazio') + '" onclick="e5SemHorEditar(\'' + p.id + '\',\'' + d + '\')" title="Clique para mudar">' + txt + '</td>';
+}
+function e5RenderSemanaHor() {
+  const e = estado.e5, s = e.sh;
+  const el = document.getElementById('conteudo-principal');
+  const pessoas = e5SemHorPessoas();
+  const seis = e5Semana6x1(s.seg);
+  const setores = e.configs.map((c) => '<button class="chip' + (c.setor === e.setor ? ' ativo' : '') + '" onclick="e5SemHorSetor(\'' + c.setor + '\')">' + rupEsc(c.nome || c.setor) + '</button>').join('');
+  const cab = '<tr><th style="text-align:left">Colaborador</th><th>Grupo</th>' + s.dias.map((d) => '<th>' + E5_DIAS[e5Dow(d)] + ' ' + e5Ddmm(d) + '</th>').join('') + '</tr>';
+  let corpo = '';
+  [['M', 'Manhã', '#FCEBD0'], ['I', 'Intermediário', '#E3ECF5'], ['T', 'Tarde', '#DCE5FA'], ['U', 'Turno a definir', '#ECEFF3']].forEach(([t, nome, cor]) => {
+    const L = pessoas.filter((p) => (p.v.turno || 'U') === t).sort((a, b) => a.grupo.localeCompare(b.grupo) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    if (!L.length) return;
+    const pd = e5PadraoDia(t, s.dias[0]);
+    corpo += '<tr><td colspan="9" class="sh-turno" style="background:' + cor + '">' + nome.toUpperCase() + ' · ' + L.length + (pd ? '<span style="font-weight:500;margin-left:10px">padrão ' + pd.entrada + ' – ' + pd.saida + '</span>' : '') +
+      '<button class="chip" style="float:right;padding:2px 10px" onclick="e5SemHorTurno(\'' + t + '\')">mudar horário de todo o turno</button></td></tr>';
+    L.forEach((p) => { corpo += '<tr><td class="sh-nome">' + rupEsc(p.nome) + '</td><td style="text-align:center;color:var(--text-muted)">' + rupEsc(p.grupo) + '</td>' + s.dias.map((d) => e5SemHorCelula(p, d)).join('') + '</tr>'; });
+  });
+  el.innerHTML = '<style>.sh-tab{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}.sh-tab th{background:#0E1B2C;color:#fff;padding:6px;font-weight:600}' +
+    '.sh-tab td{border:1px solid #DDE2E8;padding:5px 6px}.sh-nome{white-space:nowrap}.sh-turno{font-weight:800;padding:6px 8px!important}' +
+    '.sh-off{background:#E9ECF0;color:#6B7A90;font-weight:700;text-align:center;font-size:11px}' +
+    '.sh-cel{text-align:center;cursor:pointer;white-space:nowrap}.sh-cel:hover{background:#EEF6F1}.sh-cel.vazio{color:#B3261E}</style>' +
+    cabecalho('Escala 5x2 · Horários da semana', 'Horário de cada pessoa em cada dia. Clique num horário para mudar. É o horário que aparece na Minha escala do colaborador.') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' + setores + '</div>' +
+    '<div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
+      '<button class="chip" onclick="e5VoltarEscala()">‹ Voltar à escala</button>' +
+      '<button class="chip" onclick="e5AbrirSemanaHor(e5Soma(estado.e5.sh.seg,-7))">‹</button>' +
+      '<b>' + e5Ddmm(s.dias[0]) + ' a ' + e5Ddmm(s.dias[6]) + '</b>' +
+      '<button class="chip" onclick="e5AbrirSemanaHor(e5Soma(estado.e5.sh.seg,7))">›</button>' +
+      '<span style="flex:1"></span>' +
+      '<button class="btn-acao secundario" onclick="e5SemHorPadrao()">Preencher vazios com o padrão</button>' +
+      '<button class="btn-acao secundario" onclick="e5SemHorImprimir()">Imprimir</button>' +
+    '</div>' +
+    (seis ? '<div class="pq-card" style="border-color:#E9C88F;background:#FFF7EA;margin:10px 0"><b>Semana 6x1 do fim de ano:</b> 7 horas de trabalho + 2 horas de almoço. O padrão já vem assim (manhã sai 1h mais cedo, tarde entra 1h mais tarde).</div>' : '') +
+    '<div style="overflow-x:auto;margin-top:10px"><table class="sh-tab" id="sh-tab">' + cab + corpo + '</table></div>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin-top:8px">Em vermelho (—): dia sem horário. "Preencher vazios com o padrão" coloca o horário do turno só onde está vazio. O padrão de cada turno muda em ⏰ Horários do dia › Editar horários dos turnos.</div>';
+}
+function e5SemHorEditar(id, d) {
+  const e = estado.e5, s = e.sh;
+  const p = e5SemHorPessoas().find((x) => x.id === id);
+  const r = (s.hd[id] || {})[d] || e5PadraoDia(p.v.turno || 'U', d) || {};
+  abrirModal(rupEsc(p.nome) + ' · ' + E5_DIAS[e5Dow(d)] + ' ' + e5Ddmm(d),
+    '<div style="display:flex;gap:10px"><div style="flex:1"><label class="campo-label">Entrada</label><input type="time" class="campo-input" id="sh-ent" value="' + String(r.entrada || '').slice(0, 5) + '"></div>' +
+    '<div style="flex:1"><label class="campo-label">Saída</label><input type="time" class="campo-input" id="sh-sai" value="' + String(r.saida || '').slice(0, 5) + '"></div></div>' +
+    '<label class="form-check"><input type="checkbox" id="sh-todos"><span class="txt">Usar este horário nos outros dias de trabalho desta semana</span></label>' +
+    '<div style="font-size:12px;color:var(--text-muted)">Deixe entrada e saída vazias e salve para apagar o horário deste dia.</div>',
+    'Salvar', async () => {
+      const ent = document.getElementById('sh-ent').value, sai = document.getElementById('sh-sai').value;
+      const todos = document.getElementById('sh-todos').checked;
+      const alvo = todos ? s.dias.filter((x) => !(s.regs[id] || {})[x] && (e5Dow(x) === e5Dow(d) || e5Dow(x) !== 0)) : [d];
+      try {
+        let q;
+        if (ent && sai) q = await sb.from('escala_horario_dia').upsert(alvo.map((x) => ({ colaborador_loja_id: id, data: x, entrada: ent, saida: sai, registrado_por: e5Autor(), atualizado_em: new Date().toISOString() })));
+        else q = await sb.from('escala_horario_dia').delete().eq('colaborador_loja_id', id).in('data', alvo);
+        if (q.error) throw q.error;
+        fecharModal(); e5AbrirSemanaHor(s.seg);
+      } catch (err) { mostrarToast('Não consegui salvar: ' + err.message, 'erro'); }
+    });
+}
+function e5SemHorTurno(t) {
+  const e = estado.e5, s = e.sh;
+  const pd = e5PadraoDia(t, s.dias[0]) || {};
+  const L = e5SemHorPessoas().filter((p) => (p.v.turno || 'U') === t);
+  abrirModal('Horário de todo o turno · ' + E5_TURNO_NOME[t] + ' · semana ' + e5Ddmm(s.dias[0]) + ' a ' + e5Ddmm(s.dias[6]),
+    '<p style="margin:0 0 8px">Coloca este horário de segunda a sábado para as ' + L.length + ' pessoas do turno, nesta semana. Os dias de folga continuam folga. Depois é só ajustar quem for diferente.</p>' +
+    '<div style="display:flex;gap:10px"><div style="flex:1"><label class="campo-label">Entrada</label><input type="time" class="campo-input" id="sht-ent" value="' + (pd.entrada || '') + '"></div>' +
+    '<div style="flex:1"><label class="campo-label">Saída</label><input type="time" class="campo-input" id="sht-sai" value="' + (pd.saida || '') + '"></div></div>',
+    'Aplicar', async () => {
+      const ent = document.getElementById('sht-ent').value, sai = document.getElementById('sht-sai').value;
+      if (!ent || !sai) { mostrarToast('Preencha entrada e saída.', 'erro'); return; }
+      const linhas = [];
+      L.forEach((p) => s.dias.forEach((d) => { if (e5Dow(d) !== 0) linhas.push({ colaborador_loja_id: p.id, data: d, entrada: ent, saida: sai, registrado_por: e5Autor(), atualizado_em: new Date().toISOString() }); }));
+      try {
+        for (let i = 0; i < linhas.length; i += 300) { const q = await sb.from('escala_horario_dia').upsert(linhas.slice(i, i + 300)); if (q.error) throw q.error; }
+        fecharModal(); mostrarToast('Horário aplicado.'); e5AbrirSemanaHor(s.seg);
+      } catch (err) { mostrarToast('Não consegui salvar: ' + err.message, 'erro'); }
+    });
+}
+async function e5SemHorPadrao() {
+  const e = estado.e5, s = e.sh, linhas = [];
+  e5SemHorPessoas().forEach((p) => s.dias.forEach((d) => {
+    if ((s.hd[p.id] || {})[d]) return;
+    const pd = e5PadraoDia(p.v.turno || 'U', d);
+    if (pd) linhas.push({ colaborador_loja_id: p.id, data: d, entrada: pd.entrada, saida: pd.saida, registrado_por: e5Autor() + ' (padrão)', atualizado_em: new Date().toISOString() });
+  }));
+  if (!linhas.length) { mostrarToast('Nada para preencher: todos os dias já têm horário (ou o turno não tem padrão cadastrado).'); return; }
+  try {
+    for (let i = 0; i < linhas.length; i += 300) { const q = await sb.from('escala_horario_dia').upsert(linhas.slice(i, i + 300)); if (q.error) throw q.error; }
+    mostrarToast(linhas.length + ' horários preenchidos com o padrão.'); e5AbrirSemanaHor(s.seg);
+  } catch (err) { mostrarToast('Não consegui salvar: ' + err.message, 'erro'); }
+}
+function e5SemHorImprimir() {
+  const e = estado.e5, s = e.sh, t = document.getElementById('sh-tab');
+  const w = window.open('', '_blank');
+  if (!w) { mostrarToast('Libere pop-ups para imprimir.', 'erro'); return; }
+  w.document.write('<html><head><title>Horários ' + rupEsc(e.cfg.nome || e.setor) + ' ' + e5Ddmm(s.dias[0]) + ' a ' + e5Ddmm(s.dias[6]) + '</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:11px}' +
+    'table{width:100%;border-collapse:collapse}th{background:#0E1B2C;color:#fff;padding:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{border:1px solid #bbb;padding:4px 5px;text-align:center}' +
+    'td.sh-nome{text-align:left}.sh-off{background:#E9ECF0;color:#555;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sh-turno{text-align:left;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}button{display:none}' +
+    'h2{margin:0 0 6px}.rod{margin-top:8px;font-size:9px;color:#666;display:flex;justify-content:space-between}</style></head><body>' +
+    '<h2>' + rupEsc(e.cfg.nome || e.setor) + ' · horários de ' + e5Ddmm(s.dias[0]) + ' a ' + e5Ddmm(s.dias[6]) + (e5Semana6x1(s.seg) ? ' (semana 6x1: 7h + 2h de almoço)' : '') + '</h2>' +
+    t.outerHTML + '<div class="rod"><span>Loja 327 · ULVA</span><span>by Lucas Alberto</span></div></body></html>');
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
 
 // ---------- opções de escala (rascunho) ----------
