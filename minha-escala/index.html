@@ -185,7 +185,10 @@ function status(d){
   if (tp==='folga_feriado') return {c:'fer', t:'Folga de feriado', sub:''};
   return {c:'trab', t:'Trabalho', sub:horario(d)};
 }
+// Horários na Minha escala começam a valer em 14/12/2026 (antes disso mostra só "Trabalho")
+const HORARIOS_DESDE = '2026-12-14';
 function horario(d){
+  if (iso(d) < HORARIOS_DESDE) return '';
   const hd = (D.horario_dia||{})[iso(d)] || (D.s6.has(iso(segunda(d))) ? null : (D.horarios||{})[d.getDay()===0?'domingo':'semana']);
   if (hd && hd.entrada && hd.saida) return 'Das '+hd.entrada+' às '+hd.saida+(D.s6.has(iso(segunda(d)))?' (semana 6x1)':'');
   if (d.getDay()===0) return 'Domingo · jornada de 6 horas';
