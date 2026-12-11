@@ -186,7 +186,7 @@ function status(d){
   return {c:'trab', t:'Trabalho', sub:horario(d)};
 }
 function horario(d){
-  const hd = (D.horario_dia||{})[iso(d)] || (D.horarios||{})[d.getDay()===0?'domingo':'semana'];
+  const hd = (D.horario_dia||{})[iso(d)] || (D.s6.has(iso(segunda(d))) ? null : (D.horarios||{})[d.getDay()===0?'domingo':'semana']);
   if (hd && hd.entrada && hd.saida) return 'Das '+hd.entrada+' às '+hd.saida+(D.s6.has(iso(segunda(d)))?' (semana 6x1)':'');
   if (d.getDay()===0) return 'Domingo · jornada de 6 horas';
   const sem6 = D.s6.has(iso(segunda(d)));
