@@ -1,0 +1,17 @@
+{
+  "name": "AUDIT",
+  "short_name": "AUDIT",
+  "start_url": "/audit/app/",
+  "scope": "/audit/app/",
+  "display": "standalone",
+  "background_color": "#0E1B2C",
+  "theme_color": "#0E1B2C",
+  "icons": [
+    {
+      "src": "/audit/app/apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
