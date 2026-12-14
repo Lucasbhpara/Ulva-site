@@ -1022,11 +1022,16 @@ const ASSINATURA = 'AUDIT · braço do ULVA · by Lucas Alberto';
 const CHAVE_SESSAO = 'audit:sessao';
 // Link do QR code de correção (o endereço antigo /vt/corrigir redireciona para cá).
 const LINK_CORRECAO = 'https://ulva.com.br/audit/?t=';
+// Setores do checklist atual (questionário de dez/2026). Depósito e Mercearia
+// saíram do checklist, mas continuam aqui (antigo) para as visitas antigas.
 const SETORES = [
-  { key: 'acougue', nome: 'Açougue' }, { key: 'frios', nome: 'Frios' }, { key: 'padaria', nome: 'Padaria' },
-  { key: 'flv', nome: 'Hortifrúti (FLV)' }, { key: 'deposito', nome: 'Depósito' }, { key: 'mercearia', nome: 'Mercearia' },
-  { key: 'geral', nome: 'Geral e Documentos' },
+  { key: 'acougue', nome: 'Açougue' }, { key: 'frios', nome: 'Frios e Laticínios' }, { key: 'flv', nome: 'Hortifrúti' },
+  { key: 'padaria', nome: 'Padaria' }, { key: 'loja', nome: 'Loja Geral' }, { key: 'pragas', nome: 'Controle de Pragas' },
+  { key: 'geral', nome: 'Documentação da Loja' },
+  { key: 'deposito', nome: 'Depósito', antigo: true }, { key: 'mercearia', nome: 'Mercearia', antigo: true },
 ];
+const SETORES_ATUAIS = SETORES.filter((s) => !s.antigo);
+const ehSetorGerencia = (k) => k === 'geral' || k === 'loja' || k === 'pragas';
 const estado = { usuario: null, perfil: null, pagina: 'geral', visitas: [], perguntas: [], tarefas: [], filtros: { periodo: '90', unidade: '', setor: '', vet: '' }, mapaJanela: '24', vetMapa: '' };
 let mapaAtual = null;
 
@@ -1456,7 +1461,7 @@ async function avaliarCorrLoja(id, decisao) {
 }
 function planoAcao(d) {
   const nc = d.respostas.filter((r) => r.resposta === 'nao');
-  const resp = d.v.setor === 'geral' ? 'Gerência' : 'Encarregado · ' + nomeSetor(d.v.setor);
+  const resp = ehSetorGerencia(d.v.setor) ? 'Gerência' : 'Encarregado · ' + nomeSetor(d.v.setor);
   const prazo = d.tarefa && d.tarefa.prazo;
   const porId = {}; d.respostas.forEach((r) => { porId[r.id] = r; });
   const rotuloItem = (texto, rid) => (ehLivre(d.v) && porId[rid] && porId[rid].justificativa ? texto + ' — ' + porId[rid].justificativa : texto);
@@ -1600,7 +1605,7 @@ async function baixarPdfCompleto() {
   const b = banda(media == null ? 100 : media);
   const kpi = (r, val, cor) => '<div class="k"><div class="kn">' + r + '</div><div class="kv"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + val + '</div></div>';
   const vets = Array.from(new Set(vs.map((x) => x.veterinario_nome).filter(Boolean))).join(', ');
-  const linhas = vs.map((x, i) => { const bx = semNota(x) ? { cor: '#5B6280' } : banda(Number(x.aproveitamento)); return '<tr><td class="pn">' + (i + 1) + '</td><td><b>' + esc(nomeSetor(x.setor)) + '</b>' + (numeroDoc(x) ? '<div class="base">Nº ' + numeroDoc(x) + '</div>' : '') + '</td><td class="pc" style="color:' + bx.cor + ';font-weight:700">' + (semNota(x) ? 'Sem nota' : notaTxt(x)) + '</td><td class="pc" style="color:' + ((x.nao_conformidades || 0) ? '#B42318' : '#15803D') + ';font-weight:700">' + (x.nao_conformidades || 0) + '</td><td class="pc" style="color:' + ((x.criticos_nao_conformes || 0) ? '#B42318' : '#15803D') + ';font-weight:700">' + (x.criticos_nao_conformes || 0) + '</td><td>' + (x.setor === 'geral' ? 'Gerência' : 'Encarregado · ' + esc(nomeSetor(x.setor))) + '</td></tr>'; }).join('');
+  const linhas = vs.map((x, i) => { const bx = semNota(x) ? { cor: '#5B6280' } : banda(Number(x.aproveitamento)); return '<tr><td class="pn">' + (i + 1) + '</td><td><b>' + esc(nomeSetor(x.setor)) + '</b>' + (numeroDoc(x) ? '<div class="base">Nº ' + numeroDoc(x) + '</div>' : '') + '</td><td class="pc" style="color:' + bx.cor + ';font-weight:700">' + (semNota(x) ? 'Sem nota' : notaTxt(x)) + '</td><td class="pc" style="color:' + ((x.nao_conformidades || 0) ? '#B42318' : '#15803D') + ';font-weight:700">' + (x.nao_conformidades || 0) + '</td><td class="pc" style="color:' + ((x.criticos_nao_conformes || 0) ? '#B42318' : '#15803D') + ';font-weight:700">' + (x.criticos_nao_conformes || 0) + '</td><td>' + (ehSetorGerencia(x.setor) ? 'Gerência' : 'Encarregado · ' + esc(nomeSetor(x.setor))) + '</td></tr>'; }).join('');
   const v = d0.v;
   const resumo = '<div class="hdr"><div style="display:flex;align-items:center;gap:14px">' + LOGO_PDF + '<div><div class="t">AUDIT · Visita técnica · resumo</div><h1>Loja ' + esc(v.unidade || '—') + '</h1></div></div><div class="d">' + new Date(v.finalizada_em).toLocaleDateString('pt-BR') + '<br>Téc. veterinário: ' + esc(vets || '—') + '<br>' + vs.length + ' setor(es) avaliado(s)</div></div>' +
     '<div class="wrap"><div class="kpis">' + (media == null ? '' : kpi('Média dos setores', media.toFixed(1).replace('.', ',').replace(',0', '') + '%<span class="classif" style="color:' + b.cor + ';background:#F3F5F8">' + b.texto + '</span>', b.cor)) + kpi(media == null ? 'Apontamentos' : 'Não conformidades', nc, nc ? '#B42318' : '#15803D') + kpi('Críticos reprovados', cr, cr ? '#B42318' : '#15803D') + '</div>' +
@@ -1695,7 +1700,7 @@ function historicoLojaHtml(u, vs, l) {
 function paginaPerguntas() {
   if (!ehResp()) return irPara('visitas');
   const setor = estado.setorPerg || 'acougue';
-  const chips = SETORES.map((s) => '<button class="chip ' + (setor === s.key ? 'ativo' : '') + '" onclick="estado.setorPerg=\'' + s.key + '\';renderizar()">' + esc(s.nome) + ' (' + estado.perguntas.filter((p) => p.setor === s.key && p.ativo).length + ')</button>').join('');
+  const chips = SETORES_ATUAIS.map((s) => '<button class="chip ' + (setor === s.key ? 'ativo' : '') + '" onclick="estado.setorPerg=\'' + s.key + '\';renderizar()">' + esc(s.nome) + ' (' + estado.perguntas.filter((p) => p.setor === s.key && p.ativo).length + ')</button>').join('');
   const lista = estado.perguntas.filter((p) => p.setor === setor);
   let grupo = null;
   const linhas = lista.map((p) => {
@@ -2430,7 +2435,7 @@ function mostrarLoja(u) {
       kpiBox('Checklists (60 dias)', x.v60.length, null, x.vs.length + ' no total') +
       kpiBox('Documentos', x.docs.cls ? x.docs.txt : '—', x.docs.venc ? 'var(--red)' : x.docs.prox ? 'var(--orange)' : null, ds.length ? ds.length + ' cadastrado(s)' : 'nenhum cadastrado') +
     '</div>' +
-    '<h3 class="tit-secao">Validade dos documentos</h3>' + (linhasDocs ? '<div class="tabela-wrap"><table><thead><tr><th>Documento</th><th>Validade</th><th>Situação</th><th>Atualizado por</th></tr></thead><tbody>' + linhasDocs + '</tbody></table></div>' : '<div class="celula-vazio">Nenhum documento cadastrado para esta loja. O veterinário informa as validades no app, no setor Geral e Documentos.</div>') +
+    '<h3 class="tit-secao">Validade dos documentos</h3>' + (linhasDocs ? '<div class="tabela-wrap"><table><thead><tr><th>Documento</th><th>Validade</th><th>Situação</th><th>Atualizado por</th></tr></thead><tbody>' + linhasDocs + '</tbody></table></div>' : '<div class="celula-vazio">Nenhum documento cadastrado para esta loja. O veterinário informa as validades no app, no setor Documentação da Loja.</div>') +
     '<h3 class="tit-secao">Checklists dos últimos 60 dias</h3>' + (x.v60.length ? tabela(x.v60) : '<div class="celula-vazio">Nenhum checklist nos últimos 60 dias.</div>') +
     (antigas.length ? (estado.lojaTudo === x.u ? '<h3 class="tit-secao">Mais antigos</h3>' + tabela(antigas) : '<div style="margin-top:12px"><button class="btn-acao secundario" onclick="estado.lojaTudo=\'' + esc(x.u) + '\';mostrarLoja(\'' + esc(x.u) + '\')">Ver checklists mais antigos (' + antigas.length + ')</button></div>') : '');
 }
@@ -2835,7 +2840,7 @@ async function iniciarDemo() {
       });
     }
   } catch (e) {}
-  const setores = SETORES.map((s) => s.key);
+  const setores = SETORES_ATUAIS.map((s) => s.key);
   const hora = 3600e3, agora = Date.now();
   const db = { visitas_tecnicas: [], visita_tecnica_respostas: [], tarefas: [], correcao_itens: [], localizacao_veterinario: [], veterinarios_posicao_atual: [], visita_tecnica_perguntas: perguntas };
   const iso = (t) => new Date(t).toISOString();
