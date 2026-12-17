@@ -223,14 +223,15 @@ function desenharSemana(){
   const s=segSemana, fim=mais(s,6);
   const ant = iso(fim) < INICIO || iso(mais(s,-1)) < INICIO;
   const prox = D.visivel_ate && iso(fim) >= D.visivel_ate;
-  let html='', folgas=0;
+  let html='', folgas=0, nFolga=0;
   for(let i=0;i<7;i++){
     const d=mais(s,i), st=status(d), eHoje=iso(d)===iso(hoje());
     if(st.c==='folga'||st.c==='fer'||st.c==='fech') folgas++;
+    if(st.c==='folga') nFolga++;
     html+='<div class="lin '+st.c+(eHoje?' hoje':'')+'"><div class="d"><b>'+DABR[d.getDay()]+'</b><span>'+ddmm(d)+'</span></div>'+
       '<div class="s">'+esc(st.t)+(st.sub && st.c!=='folga'?'<small>'+esc(st.sub)+'</small>':'')+'</div></div>';
   }
-  const sem6 = D.s6.has(iso(s));
+  const sem6 = D.s6.has(iso(s)) && nFolga < 2;
   document.getElementById('vSem').innerHTML =
     '<div class="nav"><button id="sAnt" '+(ant?'disabled':'')+' aria-label="Semana anterior">‹</button>'+
     '<div class="meio"><b>'+ddmm(s)+' a '+ddmm(fim)+'</b>'+
