@@ -113,9 +113,9 @@ const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const DABR = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const TURNO = {M:'Manhã', T:'Tarde', I:'Intermediário', U:''};
-// Horário padrão da loja (seg a sáb). Nas semanas 6x1 do fim de ano: 7h + 2h de almoço.
+// Horário padrão da loja (seg a sáb). No fim de ano o horário continua o mesmo (a 2ª folga vai para janeiro).
 const HORA = {M:['07:20','17:20'], T:['11:20','21:20']};
-const HORA6x1 = {M:['07:20','16:20'], T:['12:20','21:20']};
+const HORA6x1 = HORA;
 
 let D = null, dataDia = hoje(), segSemana = segunda(hoje());
 
@@ -190,12 +190,12 @@ const HORARIOS_DESDE = '2026-12-14';
 function horario(d){
   if (iso(d) < HORARIOS_DESDE) return '';
   const hd = (D.horario_dia||{})[iso(d)] || (D.s6.has(iso(segunda(d))) ? null : (D.horarios||{})[d.getDay()===0?'domingo':'semana']);
-  if (hd && hd.entrada && hd.saida) return 'Das '+hd.entrada+' às '+hd.saida+(D.s6.has(iso(segunda(d)))?' (semana 6x1)':'');
+  if (hd && hd.entrada && hd.saida) return 'Das '+hd.entrada+' às '+hd.saida;
   if (d.getDay()===0) return 'Domingo · jornada de 6 horas';
   const sem6 = D.s6.has(iso(segunda(d)));
   const h = (sem6?HORA6x1:HORA)[D.turno];
-  if (!h) return sem6 ? 'Semana 6x1 do fim de ano' : '';
-  return 'Das '+h[0]+' às '+h[1]+(sem6?' (semana 6x1)':'');
+  if (!h) return '';
+  return 'Das '+h[0]+' às '+h[1];
 }
 
 function desenhar(){ desenharDia(); desenharSemana(); }
@@ -236,7 +236,7 @@ function desenharSemana(){
     '<div class="meio"><b>'+ddmm(s)+' a '+ddmm(fim)+'</b>'+
     (iso(s)===iso(segunda(hoje()))?'esta semana':'<button class="hoje" id="sHoje">voltar para esta semana</button>')+'</div>'+
     '<button id="sProx" '+(prox?'disabled':'')+' aria-label="Próxima semana">›</button></div>'+
-    (sem6?'<div class="aviso">Semana 6x1 do fim de ano, combinada na convenção coletiva.</div>':'')+
+    (sem6?'<div class="aviso">Fim de ano: nesta semana você folga um dia. A outra folga desta semana fica para janeiro (compensação). O horário de trabalho continua o mesmo.</div>':'')+
     '<div class="sem">'+html+'</div><div class="resumo">'+folgas+(folgas===1?' dia sem trabalho':' dias sem trabalho')+' nesta semana</div>';
   document.getElementById('sAnt').onclick=()=>{segSemana=mais(segSemana,-7);desenharSemana();};
   document.getElementById('sProx').onclick=()=>{segSemana=mais(segSemana,7);desenharSemana();};
