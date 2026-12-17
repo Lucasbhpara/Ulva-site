@@ -15342,6 +15342,7 @@ function e5PadraoDia(turno, data) {
   const r = e5HorarioTurno(turno, dom) || e5HorarioTurno('U', dom);
   if (!r) return null;
   let ent = e5Min(r.entrada), sai = e5Min(r.saida);
+  if (!dom && e5Semana6x1(e5Segunda(data))) { if (turno === 'T') ent = sai - 540; else sai = ent + 540; }
   return { entrada: e5Hm(ent), saida: e5Hm(sai) };
 }
 function e5SemHorPessoas() {
@@ -15395,7 +15396,7 @@ function e5RenderSemanaHor() {
       '<button class="btn-acao secundario" onclick="e5SemHorPadrao()">Preencher vazios com o padrão</button>' +
       '<button class="btn-acao secundario" onclick="e5SemHorImprimir()">Imprimir</button>' +
     '</div>' +
-    (seis ? '<div class="pq-card" style="border-color:#E9C88F;background:#FFF7EA;margin:10px 0"><b>Semana de fim de ano (uma folga):</b> o horário continua o normal; a outra folga desta semana fica para janeiro.</div>' : '') +
+    (seis ? '<div class="pq-card" style="border-color:#E9C88F;background:#FFF7EA;margin:10px 0"><b>Semana 6x1 do fim de ano:</b> 7 horas de trabalho + 2 horas de almoço. O padrão já vem assim (manhã sai 1h mais cedo, tarde entra 1h mais tarde).</div>' : '') +
     '<div style="overflow-x:auto;margin-top:10px"><table class="sh-tab" id="sh-tab">' + cab + corpo + '</table></div>' +
     '<div style="font-size:12px;color:var(--text-muted);margin-top:8px">Em vermelho (—): dia sem horário. "Preencher vazios com o padrão" coloca o horário do turno só onde está vazio. O padrão de cada turno muda em ⏰ Horários do dia › Editar horários dos turnos.</div>';
 }
