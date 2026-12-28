@@ -13839,19 +13839,20 @@ async function e5Carregar() {
 const E5_PEND_DESDE = '2027-01-01';
 async function e5CarregarPendentes() {
   const e = estado.e5;
-  e.pend = {};
+  const pend = {}; // monta numa variável local e só troca no fim: duas cargas ao mesmo tempo não somam em dobro
   try {
     const d = await sb.from('escala_folgas_pendentes').select('colaborador_loja_id,devidas');
     if (d.error) throw d.error;
-    (d.data || []).forEach((x) => { e.pend[String(x.colaborador_loja_id)] = { devidas: x.devidas || 0, usadas: 0 }; });
+    (d.data || []).forEach((x) => { pend[String(x.colaborador_loja_id)] = { devidas: x.devidas || 0, usadas: 0 }; });
     let de = 0;
     for (;;) {
       const u = await sb.from('escala_folgas').select('colaborador_loja_id,observacao').eq('tipo', 'folga').ilike('observacao', '%compensa%').gte('data', E5_PEND_DESDE).range(de, de + 999);
       if (u.error) throw u.error;
-      (u.data || []).forEach((x) => { const k = String(x.colaborador_loja_id); (e.pend[k] = e.pend[k] || { devidas: 0, usadas: 0 }).usadas++; });
+      (u.data || []).forEach((x) => { const k = String(x.colaborador_loja_id); (pend[k] = pend[k] || { devidas: 0, usadas: 0 }).usadas++; });
       if (!u.data || u.data.length < 1000) break;
       de += 1000;
     }
+    e.pend = pend;
   } catch (err) { console.warn('folgas pendentes', err); }
 }
 function e5Saldo(id) { const p = (estado.e5.pend || {})[String(id)]; return p ? p.devidas - p.usadas : 0; }
@@ -13868,23 +13869,25 @@ async function e5CarregarRegistros() {
   const e = estado.e5;
   const dias = e5DiasTela(e.ano, e.mes);
   const ids = e.vagas.map((v) => v.colaborador_loja_id).filter(Boolean);
-  e.regs = [];
+  const regs = [];
   for (let i = 0; i < ids.length; i += 150) {
     const r = await sb.from('escala_folgas').select('id,colaborador_loja_id,data,tipo,observacao').in('colaborador_loja_id', ids.slice(i, i + 150))
       .gte('data', e5Soma(dias[0], -7)).lte('data', dias[dias.length - 1]);
     if (r.error) throw r.error;
-    e.regs.push(...(r.data || []));
+    regs.push(...(r.data || []));
   }
+  e.regs = regs;
   // rascunho: sugestões de folga de compensação (não valem até aceitar)
-  e.sug = new Set();
+  const sug = new Set();
   try {
     for (let i = 0; i < ids.length; i += 150) {
       const r = await sb.from('escala_folgas_sugestoes').select('colaborador_loja_id,data').in('colaborador_loja_id', ids.slice(i, i + 150).map(String))
         .gte('data', dias[0]).lte('data', dias[dias.length - 1]);
       if (r.error) throw r.error;
-      (r.data || []).forEach((x) => e.sug.add(String(x.colaborador_loja_id) + '|' + x.data));
+      (r.data || []).forEach((x) => sug.add(String(x.colaborador_loja_id) + '|' + x.data));
     }
   } catch (err) { console.warn('sugestões', err); }
+  e.sug = sug;
 }
 function e5TemSug(id, d) { return !!(estado.e5.sug && estado.e5.sug.has(String(id) + '|' + d)); }
 async function e5SugGerar() {
