@@ -13832,7 +13832,38 @@ async function e5Carregar() {
   if (v.error) throw v.error;
   e.vagas = (v.data || []).sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
   await e5CarregarRegistros();
+  await e5CarregarPendentes();
 }
+// ---------- folgas pendentes (compensação do fim de ano) ----------
+// devidas: escala_folgas_pendentes · usadas: cada "C" (folga de compensação) lançado a partir de 01/01/2027
+const E5_PEND_DESDE = '2027-01-01';
+async function e5CarregarPendentes() {
+  const e = estado.e5;
+  e.pend = {};
+  try {
+    const d = await sb.from('escala_folgas_pendentes').select('colaborador_loja_id,devidas');
+    if (d.error) throw d.error;
+    (d.data || []).forEach((x) => { e.pend[String(x.colaborador_loja_id)] = { devidas: x.devidas || 0, usadas: 0 }; });
+    let de = 0;
+    for (;;) {
+      const u = await sb.from('escala_folgas').select('colaborador_loja_id,observacao').eq('tipo', 'folga').ilike('observacao', '%compensa%').gte('data', E5_PEND_DESDE).range(de, de + 999);
+      if (u.error) throw u.error;
+      (u.data || []).forEach((x) => { const k = String(x.colaborador_loja_id); (e.pend[k] = e.pend[k] || { devidas: 0, usadas: 0 }).usadas++; });
+      if (!u.data || u.data.length < 1000) break;
+      de += 1000;
+    }
+  } catch (err) { console.warn('folgas pendentes', err); }
+}
+function e5Saldo(id) { const p = (estado.e5.pend || {})[String(id)]; return p ? p.devidas - p.usadas : 0; }
+function e5SeloPend(id) {
+  const p = (estado.e5.pend || {})[String(id)];
+  if (!p || (!p.devidas && !p.usadas)) return '';
+  const s = p.devidas - p.usadas;
+  if (s > 0) return ' <span style="background:#FFF1D6;color:#8A5300;border-radius:8px;padding:0 6px;font-size:10px;font-weight:800;white-space:nowrap" title="Folgas de compensação ainda a conceder">⏳ ' + s + (s === 1 ? ' pendente' : ' pendentes') + '</span>';
+  if (s === 0) return ' <span style="background:#E3F4EA;color:#1A7A47;border-radius:8px;padding:0 6px;font-size:10px;font-weight:800;white-space:nowrap" title="Todas as folgas de compensação foram concedidas">✓ quitado</span>';
+  return ' <span style="background:#FDE7E7;color:#B3261E;border-radius:8px;padding:0 6px;font-size:10px;font-weight:800;white-space:nowrap" title="Mais C lançados do que folgas pendentes">' + (-s) + ' C a mais</span>';
+}
+function e5TotalPend() { return Object.values(estado.e5.pend || {}).reduce((a, p) => a + Math.max(0, p.devidas - p.usadas), 0); }
 async function e5CarregarRegistros() {
   const e = estado.e5;
   const dias = e5DiasTela(e.ano, e.mes);
@@ -13845,7 +13876,7 @@ async function e5CarregarRegistros() {
     e.regs.push(...(r.data || []));
   }
 }
-const E5_OBS_COMP = 'Compensação da 6x1 do fim de ano (acordo 42h)';
+const E5_OBS_COMP = 'Folga de compensação (fim de ano)';
 function e5EhComp(x) { return !!x && x.tipo === 'folga' && /compensa/i.test(x.observacao || ''); }
 function e5Reg() {
   const m = {};
@@ -13946,13 +13977,13 @@ function e5Render() {
         const comp = e5EhComp(x);
         const bg = fer ? '#D9D9D9' : comp ? '#0F7B8A' : t === 'folga' ? g.cor_forte : t === 'folga_feriado' ? '#ECE7FB' : t ? '#F4CCCC' : g.cor;
         const pode = id && !fer && (!t || t === 'folga' || t === 'folga_feriado');
-        const dica = !t ? 'pôr folga (X)' : comp ? 'trocar por folga de feriado (F)' : t === 'folga' ? 'trocar por folga de compensação (C)' : 'tirar a folga de feriado';
+        const dica = !t ? 'pôr folga (X)' : comp ? 'tirar a folga de compensação (volta para o saldo)' : t === 'folga' ? 'trocar por folga de compensação (C)' : 'tirar a folga de feriado';
         return '<td class="e5-cel' + (pode ? ' clic' : '') + '" style="background:' + bg + '"' + (pode ? ' onclick="e5AlternarFolga(\'' + id + '\',\'' + d + '\')" title="Clique para ' + dica + '"' : '') + '>' +
           (fer ? '' : t ? '<b' + (comp ? ' style="color:#fff"' : t === 'folga_feriado' ? ' style="color:#5B3FC4"' : t !== 'folga' ? ' style="color:var(--red)"' : '') + '>' + (comp ? 'C' : E5_SIGLA[t]) + '</b>' : '') + '</td>';
       }).join('');
       const nome = id ? rupEsc(e5Nome(id) || v.nome_planilha || '?') : '<i style="color:var(--text-muted)">vaga aberta</i>';
       const extra = [v.conta === false ? '<b style="color:#B3261E">não conta</b>' : '', v.turno !== 'U' ? v.turno : '', v.secao ? 'seção ' + v.secao : '', v.funcao === 'encarregada' ? 'encarregada' : v.funcao === 'embaladora' ? 'embaladora' : ''].filter(Boolean).join(' · ');
-      return '<tr><td class="e5-nome" style="background:' + g.cor + '" onclick="e5AbrirVaga(\'' + v.id + '\')" title="Trocar a pessoa da vaga"><b>' + rupEsc(v.codigo) + '</b> ' + nome +
+      return '<tr><td class="e5-nome" style="background:' + g.cor + '" onclick="e5AbrirVaga(\'' + v.id + '\')" title="Trocar a pessoa da vaga"><b>' + rupEsc(v.codigo) + '</b> ' + nome + (id ? e5SeloPend(id) : '') +
         (extra ? '<div class="e5-sub">' + extra + '</div>' : '') + '</td>' + celulas + '</tr>';
     }).join('');
     // repete a linha dos dias em cada grupo, para enxergar melhor
@@ -13983,7 +14014,8 @@ function e5Render() {
     '.e5-quadro{float:right;font-weight:800}.e5-quadro.ruim{background:#D23C33;padding:0 6px;border-radius:4px}' +
     '.e5-mini{margin-left:8px;font-size:11px;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:6px;padding:1px 8px;cursor:pointer}' +
     '.e5-tot{background:#E2EFDA;font-weight:800;font-size:11px;height:24px}.e5-lista li{margin:2px 0}</style>' +
-    cabecalho('Escala 5x2', 'Grupos de folga por setor. Clique num dia: vazio → X (folga) → C (folga de compensação) → F (folga de feriado) → vazio; clique no nome para trocar a pessoa da vaga.') +
+    cabecalho('Escala 5x2', 'Grupos de folga por setor. Clique num dia: vazio → X (folga) → C (folga de compensação) → vazio; clique no nome para trocar a pessoa da vaga.') +
+    (e5TotalPend() ? '<div style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#FFF1D6;color:#8A5300;font-weight:700;font-size:13px">⏳ Faltam ' + e5TotalPend() + ' folgas pendentes do fim de ano na loja. Cada C lançado a partir de 01/01 desconta do saldo da pessoa.</div>' : '') +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' + setores + '</div>' +
     '<div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
       '<button class="chip" onclick="e5Mes(-1)">‹</button><b style="min-width:150px;text-align:center;">' + E5_MESES[e.mes - 1] + ' de ' + e.ano + (dias[dias.length - 1].slice(5, 7) !== String(e.mes).padStart(2, '0') ? '<span style="font-weight:500;font-size:12px;color:var(--text-muted)"> · até ' + e5Ddmm(dias[dias.length - 1]) + '</span>' : '') + '</b><button class="chip" onclick="e5Mes(1)">›</button>' +
@@ -14089,21 +14121,25 @@ async function e5AlternarFolga(colabId, data) {
   const e = estado.e5;
   const atual = e.regs.find((r) => String(r.colaborador_loja_id) === String(colabId) && r.data === data);
   try {
+    const pend = e.pend || (e.pend = {});
+    const k = String(colabId);
     if (atual && atual.tipo === 'folga' && !e5EhComp(atual)) {
-      // X → C (folga de compensação)
+      // X → C (folga de compensação): avisa se a pessoa não tem folga pendente
+      if (data >= E5_PEND_DESDE && e5Saldo(colabId) <= 0 &&
+        !confirm(e5Curto(e5Nome(colabId)) + ' não tem folga pendente para conceder. Marcar como C (compensação) mesmo assim?')) return;
       const r = await sb.from('escala_folgas').update({ observacao: E5_OBS_COMP, registrado_por_nome: e5Autor() }).eq('id', atual.id);
       if (r.error) throw r.error;
       atual.observacao = E5_OBS_COMP;
-    } else if (atual && atual.tipo === 'folga') {
-      // C → F (folga de feriado)
-      const r = await sb.from('escala_folgas').update({ tipo: 'folga_feriado', observacao: 'Folga de feriado (portal)', registrado_por_nome: e5Autor() }).eq('id', atual.id);
-      if (r.error) throw r.error;
-      atual.tipo = 'folga_feriado'; atual.observacao = 'Folga de feriado (portal)';
-    } else if (atual) {
-      if (atual.tipo !== 'folga_feriado') return;
+      if (data >= E5_PEND_DESDE) (pend[k] = pend[k] || { devidas: 0, usadas: 0 }).usadas++;
+    } else if (atual && (atual.tipo === 'folga' || atual.tipo === 'folga_feriado')) {
+      // C → vazio (a folga volta para o saldo) · F (antigo) → vazio
+      const eraC = e5EhComp(atual);
       const r = await sb.from('escala_folgas').delete().eq('id', atual.id);
       if (r.error) throw r.error;
       e.regs = e.regs.filter((x) => x !== atual);
+      if (eraC && data >= E5_PEND_DESDE && pend[k]) pend[k].usadas = Math.max(0, pend[k].usadas - 1);
+    } else if (atual) {
+      return;
     } else {
       const r = await sb.from('escala_folgas').insert({ colaborador_loja_id: colabId, data, tipo: 'folga', observacao: 'Ajuste manual (portal)', registrado_por_nome: e5Autor() }).select('id,colaborador_loja_id,data,tipo,observacao').single();
       if (r.error) throw r.error;
