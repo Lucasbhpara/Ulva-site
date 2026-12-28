@@ -13875,6 +13875,52 @@ async function e5CarregarRegistros() {
     if (r.error) throw r.error;
     e.regs.push(...(r.data || []));
   }
+  // rascunho: sugestões de folga de compensação (não valem até aceitar)
+  e.sug = new Set();
+  try {
+    for (let i = 0; i < ids.length; i += 150) {
+      const r = await sb.from('escala_folgas_sugestoes').select('colaborador_loja_id,data').in('colaborador_loja_id', ids.slice(i, i + 150).map(String))
+        .gte('data', dias[0]).lte('data', dias[dias.length - 1]);
+      if (r.error) throw r.error;
+      (r.data || []).forEach((x) => e.sug.add(String(x.colaborador_loja_id) + '|' + x.data));
+    }
+  } catch (err) { console.warn('sugestões', err); }
+}
+function e5TemSug(id, d) { return !!(estado.e5.sug && estado.e5.sug.has(String(id) + '|' + d)); }
+async function e5SugGerar() {
+  const e = estado.e5;
+  if (!confirm('Refazer as sugestões de folga de compensação deste setor (janeiro)? O rascunho atual do setor será trocado; nada do que já foi lançado muda.')) return;
+  try {
+    const r = await sb.rpc('escala_sugerir_compensacao', { p_setor: e.setor });
+    if (r.error) throw r.error;
+    await e5CarregarRegistros(); e5Render();
+    mostrarToast(r.data + ' sugestões criadas no rascunho');
+  } catch (err) { mostrarToast('Não consegui sugerir: ' + err.message, 'erro'); }
+}
+async function e5SugAceitarTodas() {
+  const e = estado.e5;
+  const lista = [...(e.sug || [])].map((k) => k.split('|'));
+  if (!lista.length) return;
+  if (!confirm('Aceitar as ' + lista.length + ' sugestões que estão na tela? Elas viram folgas C de verdade e descontam do saldo.')) return;
+  try {
+    const novas = lista.map(([id, data]) => ({ colaborador_loja_id: id, data, tipo: 'folga', observacao: E5_OBS_COMP, registrado_por_nome: e5Autor() }));
+    const r = await sb.from('escala_folgas').insert(novas);
+    if (r.error) throw r.error;
+    for (const [id, data] of lista) await sb.from('escala_folgas_sugestoes').delete().eq('colaborador_loja_id', id).eq('data', data);
+    await e5CarregarRegistros(); await e5CarregarPendentes(); e5Render();
+    mostrarToast(lista.length + ' folgas de compensação lançadas');
+  } catch (err) { mostrarToast('Não consegui aceitar: ' + err.message, 'erro'); }
+}
+async function e5SugDescartar() {
+  const e = estado.e5;
+  const ids = e.vagas.map((v) => v.colaborador_loja_id).filter(Boolean).map(String);
+  if (!ids.length || !confirm('Descartar as sugestões (rascunho) deste setor? O que já foi lançado não muda.')) return;
+  try {
+    const r = await sb.from('escala_folgas_sugestoes').delete().in('colaborador_loja_id', ids);
+    if (r.error) throw r.error;
+    await e5CarregarRegistros(); e5Render();
+    mostrarToast('Sugestões descartadas');
+  } catch (err) { mostrarToast('Não consegui descartar: ' + err.message, 'erro'); }
 }
 const E5_OBS_COMP = 'Folga de compensação (fim de ano)';
 function e5EhComp(x) { return !!x && x.tipo === 'folga' && /compensa/i.test(x.observacao || ''); }
@@ -13975,11 +14021,12 @@ function e5Render() {
         const fer = fechado.has(d);
         const t = x ? x.tipo : null;
         const comp = e5EhComp(x);
-        const bg = fer ? '#D9D9D9' : comp ? '#0F7B8A' : t === 'folga' ? g.cor_forte : t === 'folga_feriado' ? '#ECE7FB' : t ? '#F4CCCC' : g.cor;
+        const sug = id && !t && !fer && e5TemSug(id, d);
+        const bg = fer ? '#D9D9D9' : sug ? '#E6F6F8' : comp ? '#0F7B8A' : t === 'folga' ? g.cor_forte : t === 'folga_feriado' ? '#ECE7FB' : t ? '#F4CCCC' : g.cor;
         const pode = id && !fer && (!t || t === 'folga' || t === 'folga_feriado');
-        const dica = !t ? 'pôr folga (X)' : comp ? 'tirar a folga de compensação (volta para o saldo)' : t === 'folga' ? 'trocar por folga de compensação (C)' : 'tirar a folga de feriado';
-        return '<td class="e5-cel' + (pode ? ' clic' : '') + '" style="background:' + bg + '"' + (pode ? ' onclick="e5AlternarFolga(\'' + id + '\',\'' + d + '\')" title="Clique para ' + dica + '"' : '') + '>' +
-          (fer ? '' : t ? '<b' + (comp ? ' style="color:#fff"' : t === 'folga_feriado' ? ' style="color:#5B3FC4"' : t !== 'folga' ? ' style="color:var(--red)"' : '') + '>' + (comp ? 'C' : E5_SIGLA[t]) + '</b>' : '') + '</td>';
+        const dica = sug ? 'aceitar a sugestão de folga de compensação (C)' : !t ? 'pôr folga (X)' : comp ? 'tirar a folga de compensação (volta para o saldo)' : t === 'folga' ? 'trocar por folga de compensação (C)' : 'tirar a folga de feriado';
+        return '<td class="e5-cel' + (pode ? ' clic' : '') + '" style="background:' + bg + (sug ? ';outline:1px dashed #0F7B8A;outline-offset:-3px' : '') + '"' + (pode ? ' onclick="e5AlternarFolga(\'' + id + '\',\'' + d + '\')" title="Clique para ' + dica + '"' : '') + '>' +
+          (sug ? '<span style="color:#0F7B8A;opacity:.6;font-weight:700">c</span>' : fer ? '' : t ? '<b' + (comp ? ' style="color:#fff"' : t === 'folga_feriado' ? ' style="color:#5B3FC4"' : t !== 'folga' ? ' style="color:var(--red)"' : '') + '>' + (comp ? 'C' : E5_SIGLA[t]) + '</b>' : '') + '</td>';
       }).join('');
       const nome = id ? rupEsc(e5Nome(id) || v.nome_planilha || '?') : '<i style="color:var(--text-muted)">vaga aberta</i>';
       const extra = [v.conta === false ? '<b style="color:#B3261E">não conta</b>' : '', v.turno !== 'U' ? v.turno : '', v.secao ? 'seção ' + v.secao : '', v.funcao === 'encarregada' ? 'encarregada' : v.funcao === 'embaladora' ? 'embaladora' : ''].filter(Boolean).join(' · ');
@@ -14015,7 +14062,11 @@ function e5Render() {
     '.e5-mini{margin-left:8px;font-size:11px;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:6px;padding:1px 8px;cursor:pointer}' +
     '.e5-tot{background:#E2EFDA;font-weight:800;font-size:11px;height:24px}.e5-lista li{margin:2px 0}</style>' +
     cabecalho('Escala 5x2', 'Grupos de folga por setor. Clique num dia: vazio → X (folga) → C (folga de compensação) → vazio; clique no nome para trocar a pessoa da vaga.') +
-    (e5TotalPend() ? '<div style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#FFF1D6;color:#8A5300;font-weight:700;font-size:13px">⏳ Faltam ' + e5TotalPend() + ' folgas pendentes do fim de ano na loja. Cada C lançado a partir de 01/01 desconta do saldo da pessoa.</div>' : '') +
+    (e5TotalPend() ? '<div style="margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#FFF1D6;color:#8A5300;font-weight:700;font-size:13px">⏳ Faltam ' + e5TotalPend() + ' folgas pendentes do fim de ano na loja. Cada C lançado a partir de 01/01 desconta do saldo da pessoa.' +
+      '<div style="font-weight:500;margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      (e.sug && e.sug.size ? '<span>Rascunho na tela: <b>' + e.sug.size + '</b> sugestões (c apagado) — clique num dia para aceitar.</span>' +
+        '<button class="chip" onclick="e5SugAceitarTodas()">✔ Aceitar todas</button><button class="chip" onclick="e5SugDescartar()">🗑 Descartar rascunho do setor</button>' : '<span>Sem rascunho neste setor.</span>') +
+      '<button class="chip" onclick="e5SugGerar()">✨ Sugerir de novo (setor)</button></div></div>' : '') +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' + setores + '</div>' +
     '<div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;">' +
       '<button class="chip" onclick="e5Mes(-1)">‹</button><b style="min-width:150px;text-align:center;">' + E5_MESES[e.mes - 1] + ' de ' + e.ano + (dias[dias.length - 1].slice(5, 7) !== String(e.mes).padStart(2, '0') ? '<span style="font-weight:500;font-size:12px;color:var(--text-muted)"> · até ' + e5Ddmm(dias[dias.length - 1]) + '</span>' : '') + '</b><button class="chip" onclick="e5Mes(1)">›</button>' +
@@ -14140,6 +14191,14 @@ async function e5AlternarFolga(colabId, data) {
       if (eraC && data >= E5_PEND_DESDE && pend[k]) pend[k].usadas = Math.max(0, pend[k].usadas - 1);
     } else if (atual) {
       return;
+    } else if (e5TemSug(colabId, data)) {
+      // sugestão (rascunho) → C de verdade
+      const r = await sb.from('escala_folgas').insert({ colaborador_loja_id: colabId, data, tipo: 'folga', observacao: E5_OBS_COMP, registrado_por_nome: e5Autor() }).select('id,colaborador_loja_id,data,tipo,observacao').single();
+      if (r.error) throw r.error;
+      e.regs.push(r.data);
+      await sb.from('escala_folgas_sugestoes').delete().eq('colaborador_loja_id', String(colabId)).eq('data', data);
+      e.sug.delete(String(colabId) + '|' + data);
+      if (data >= E5_PEND_DESDE) (pend[k] = pend[k] || { devidas: 0, usadas: 0 }).usadas++;
     } else {
       const r = await sb.from('escala_folgas').insert({ colaborador_loja_id: colabId, data, tipo: 'folga', observacao: 'Ajuste manual (portal)', registrado_por_nome: e5Autor() }).select('id,colaborador_loja_id,data,tipo,observacao').single();
       if (r.error) throw r.error;
